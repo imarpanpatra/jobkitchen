@@ -9,6 +9,14 @@ ingest the evaluation datasets end to end, on Google Cloud only.
 
 > Created at Code Kitchen Season 01.
 
+**Live:** <https://jobkitchen-415764357778.us-central1.run.app>
+
+Deployed to Cloud Run in the Code Kitchen sandbox project. That sandbox is
+temporary and is deleted when its timer expires, taking the URL with it — so if
+the link is dead, the build still stands on its own: `deploy/cloudshell.sh`
+brings the whole stack up in any GCP project in about ten minutes, and the
+walkthrough video shows it running.
+
 ---
 
 ## The thing worth reading first
