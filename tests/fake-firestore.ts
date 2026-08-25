@@ -4,7 +4,7 @@
  * The Firestore emulator needs a JDK, which turns "clone and run the tests"
  * into "clone, install Java, start an emulator, then run the tests". This
  * double keeps the suite dependency-free while still exercising the real write
- * path — `setDb()` in store/firestore.ts is the seam it plugs into.
+ * path - `setDb()` in store/firestore.ts is the seam it plugs into.
  *
  * It implements only what the code calls, and throws loudly on anything else,
  * so it can never quietly diverge from the real client by pretending to support

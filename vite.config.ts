@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   root: 'src/web',
   build: {
-    // Served by the Express process from dist/web — see src/server/index.ts.
+    // Served by the Express process from dist/web - see src/server/index.ts.
     outDir: '../../dist/web',
     emptyOutDir: true,
     sourcemap: false,

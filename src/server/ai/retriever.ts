@@ -4,7 +4,7 @@
  * The brief asks for "using the historical content to inform newly generated
  * letters and follow-ups". The cheap reading of that is to staple every old
  * letter onto the prompt. That is wrong twice over: it costs tokens linearly in
- * corpus size — the opposite of the scaling claim — and it feeds the model the
+ * corpus size - the opposite of the scaling claim - and it feeds the model the
  * user's *rejected* letters with the same weight as the ones that got an
  * interview.
  *
@@ -14,7 +14,7 @@
  * because a small corpus with nothing else is still better than nothing.
  *
  * The whole module is pure, so the ranking is testable without a model, and
- * every returned exemplar carries the reason it was chosen — which is what the
+ * every returned exemplar carries the reason it was chosen - which is what the
  * dashboard shows under a generated letter.
  */
 
@@ -93,7 +93,7 @@ export function retrieveExemplars(input: RetrievalInput): RetrievedExemplar[] {
   const scored: RetrievedExemplar[] = [];
 
   for (const draft of input.drafts) {
-    // Never let the posting's own drafts seed its replacement — that produces a
+    // Never let the posting's own drafts seed its replacement - that produces a
     // paraphrase of the letter the user already has, not a new one.
     if (input.target && draft.jobId === input.target.id) continue;
 
@@ -149,7 +149,7 @@ export function retrieveExemplars(input: RetrievalInput): RetrievedExemplar[] {
 
   scored.sort((a, b) => b.score - a.score || Date.parse(b.draft.updatedAt) - Date.parse(a.draft.updatedAt));
 
-  // Rejections survive the cut when something else recommends them — the
+  // Rejections survive the cut when something else recommends them - the
   // generator prompts them as explicit counter-examples, so a letter that
   // failed still carries information. What gets pruned is the draft that is
   // rejected *and* off-type *and* unrelated *and* stale: paying tokens for it

@@ -123,7 +123,7 @@ describe('summariseBatch', () => {
   });
 
   it('is not complete for an empty batch', () => {
-    // Nothing to report on yet — "complete" here would read as "all done".
+    // Nothing to report on yet - "complete" here would read as "all done".
     expect(summariseBatch('b', []).complete).toBe(false);
   });
 });

@@ -3,7 +3,7 @@
  *
  * The `sourceId` fields exist because the evaluation datasets carry their own
  * `<id>` column. That id is only unique *within a dataset*, so it can never be
- * the Firestore document id on its own — it is namespaced by owner instead.
+ * the Firestore document id on its own - it is namespaced by owner instead.
  * See src/server/ingest/ingest-service.ts for the id derivation.
  */
 
@@ -21,9 +21,9 @@ export interface JobPosting {
   ownerId: string;
   /** The `<id>` column from the source dataset. */
   sourceId: string;
-  /** `<from>` — the date the posting opened (ISO yyyy-mm-dd). */
+  /** `<from>` - the date the posting opened (ISO yyyy-mm-dd). */
   openFrom: string | null;
-  /** `<to>` — the date the posting closes (ISO yyyy-mm-dd). */
+  /** `<to>` - the date the posting closes (ISO yyyy-mm-dd). */
   openTo: string | null;
   type: EmploymentType;
   description: string;
@@ -67,7 +67,7 @@ export interface Application {
   status: ApplicationStatus;
   /** Full audit trail. Append-only. */
   transitions: StatusTransition[];
-  /** Last outbound contact — drives the follow-up nudge rules. */
+  /** Last outbound contact - drives the follow-up nudge rules. */
   lastContactAt: string | null;
   notes: string | null;
   createdAt: string;
@@ -149,7 +149,7 @@ export interface UserProfile {
 /**
  * One posting's required skills compared against the profile.
  *
- * `score` is null rather than 0 when there is nothing to score against — an
+ * `score` is null rather than 0 when there is nothing to score against - an
  * unanalysed posting is not a 0% match, it is an unknown one, and the two must
  * not render the same way.
  */
@@ -157,7 +157,7 @@ export interface SkillMatch {
   score: number | null;
   /** Required skills the profile covers, in the posting's own spelling. */
   matched: string[];
-  /** Required skills the profile does not cover — the skill gaps. */
+  /** Required skills the profile does not cover - the skill gaps. */
   missing: string[];
   requiredCount: number;
   /** Why `score` is null, or why it is zero. Null when the score stands alone. */
@@ -167,7 +167,7 @@ export interface SkillMatch {
 /**
  * A posting as served to the browser: the stored fields plus the computed
  * match. Kept separate from `JobPosting` because the match is derived from the
- * profile at request time and is never written to Firestore — storing it would
+ * profile at request time and is never written to Firestore - storing it would
  * mean every profile edit silently invalidated every posting document.
  */
 export interface JobPostingView extends JobPosting {
@@ -292,7 +292,7 @@ export interface CombinedIngestReport {
 }
 
 /**
- * The datasets describe postings and letters, never applications — but a letter
+ * The datasets describe postings and letters, never applications - but a letter
  * addressed to a posting is evidence the candidate pursued it. Rather than
  * leaving the pipeline half-connected (drafts stored, funnel empty, nudge
  * engine with nothing to evaluate), ingest closes the loop and reports every

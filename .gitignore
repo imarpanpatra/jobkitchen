@@ -8,6 +8,6 @@ dist/
 .vscode/
 .idea/
 
-# Internal working notes — not part of the judged submission.
+# Internal working notes - not part of the judged submission.
 CLAUDE.md
 docs/

@@ -9,7 +9,7 @@
  */
 
 import type { ColumnSpec } from './tokenize.js';
-import type { DatasetKind, DraftStatus, DraftType, EmploymentType } from '../../shared/types.js';
+import type { DraftStatus, DraftType, EmploymentType } from '../../shared/types.js';
 
 export const JOB_POSTING_COLUMNS: ColumnSpec[] = [
   { name: 'id' },
@@ -26,14 +26,6 @@ export const DRAFT_COLUMNS: ColumnSpec[] = [
   { name: 'contents', greedy: true },
   { name: 'status' },
 ];
-
-/**
- * The drafts schema puts `<status>` *after* the greedy `<contents>` column.
- * When contents is quoted the tokenizer handles it; when it is not, the greedy
- * rule would swallow the trailing status too. So drafts get a post-pass that
- * pulls a recognised status token back out of the merged tail.
- */
-export const DRAFT_TRAILING_COLUMN = 'status';
 
 export interface ParsedJobPostingRow {
   sourceId: string;
@@ -168,7 +160,7 @@ export function normaliseDate(raw: string): CoerceResult<string> {
 
   const slash = SLASH_DATE.exec(value);
   if (slash) {
-    // Ambiguous by nature. Read it as dd/mm/yyyy — the datasets are Indian —
+    // Ambiguous by nature. Read it as dd/mm/yyyy - the datasets are Indian -
     // and say so on the row, rather than picking a hemisphere in silence.
     const [, a, b, y] = slash;
     const day = +a;
@@ -202,6 +194,3 @@ export function normaliseSourceId(raw: string): CoerceResult<string> {
   return { value, issue: null, repairs: [] };
 }
 
-export function columnsFor(kind: DatasetKind): ColumnSpec[] {
-  return kind === 'job_postings' ? JOB_POSTING_COLUMNS : DRAFT_COLUMNS;
-}

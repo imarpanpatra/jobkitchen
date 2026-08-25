@@ -18,7 +18,7 @@
 import type { Application, Draft, JobPosting, Nudge } from '../../shared/types.js';
 import { getDb } from '../store/firestore.js';
 import { COLLECTIONS } from '../store/collections.js';
-import { evaluateAll, nudgeIdFor, toNudge, type PendingNudge } from './rules.js';
+import { evaluateAll, nudgeIdFor, toNudge } from './rules.js';
 
 export interface SweepResult {
   owners: number;

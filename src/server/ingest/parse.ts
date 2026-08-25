@@ -3,14 +3,13 @@
  *
  * Nothing in here touches Firestore. Parsing is pure so it can be exercised
  * against the track's literal sample rows in tests/ without a project, a
- * credential, or a network — which is also why `dryRun` on the ingest endpoint
+ * credential, or a network - which is also why `dryRun` on the ingest endpoint
  * is honest rather than approximate.
  */
 
 import {
   DRAFT_COLUMNS,
   JOB_POSTING_COLUMNS,
-
   normaliseDate,
   normaliseDraftStatus,
   normaliseDraftType,
@@ -20,7 +19,6 @@ import {
   type ParsedJobPostingRow,
 } from './schemas.js';
 import { tokenize, type TokenizedRow } from './tokenize.js';
-import type { DatasetKind } from '../../shared/types.js';
 
 export interface ParsedRecord<T> {
   line: number;
@@ -72,9 +70,18 @@ export function detectFormat(text: string): DocumentFormat {
     }
   }
 
-  const firstLine = lines[0] ?? '';
-  const tabs = (firstLine.match(/\t/g) ?? []).length;
-  const commas = (firstLine.match(/,/g) ?? []).length;
+  // Sniff tabs vs commas on the first line that carries data. Every dataset
+  // here opens with '#' prose describing the schema in a sentence full of
+  // commas, so sampling lines[0] would read a tab-separated file as CSV. This
+  // is the delimiter that actually reaches the tokenizer, since parseJobPostings
+  // and parseDrafts pass it explicitly rather than letting it be sniffed again.
+  const sample = lines.find((l) => {
+    const t = l.trim();
+    return !t.startsWith('#') && !t.startsWith('//');
+  }) ?? '';
+
+  const tabs = (sample.match(/\t/g) ?? []).length;
+  const commas = (sample.match(/,/g) ?? []).length;
   return tabs > commas ? 'tsv' : 'csv';
 }
 
@@ -326,6 +333,3 @@ export function parseDrafts(text: string): ParseOutput<ParsedDraftRow> {
   };
 }
 
-export function parseDataset(kind: DatasetKind, text: string): ParseOutput<ParsedJobPostingRow | ParsedDraftRow> {
-  return kind === 'job_postings' ? parseJobPostings(text) : parseDrafts(text);
-}

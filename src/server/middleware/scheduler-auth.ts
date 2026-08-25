@@ -7,7 +7,7 @@
  * `X-CloudScheduler` header, which any client can set.
  *
  * The endpoint has to be reachable by Scheduler, so it cannot hide behind the
- * user-facing auth — which is exactly why it gets its own verification path
+ * user-facing auth - which is exactly why it gets its own verification path
  * rather than an "internal" flag on a normal route.
  */
 

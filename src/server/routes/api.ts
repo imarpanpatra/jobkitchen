@@ -142,7 +142,7 @@ api.put(
 );
 
 // ---------------------------------------------------------------------------
-// Ingest — the evaluation entry point
+// Ingest - the evaluation entry point
 // ---------------------------------------------------------------------------
 
 /**
@@ -209,7 +209,7 @@ api.get(
 /**
  * Historical outcome analysis: what is converting, and what to do next.
  *
- * Everything here is derived — no model call, no stored report — so it is
+ * Everything here is derived - no model call, no stored report - so it is
  * always consistent with the current corpus and costs nothing to refresh.
  */
 api.get(
@@ -274,7 +274,7 @@ api.post(
     // Preferred path: hand the work to Pub/Sub and return immediately, so a
     // twenty-posting pass is not twenty model calls inside one HTTP request.
     // `?sync=1` forces the inline path, which is also the automatic fallback
-    // when no topic is configured — the feature degrades rather than failing.
+    // when no topic is configured - the feature degrades rather than failing.
     if (queueEnabled() && req.query.sync !== '1' && queue.length > 0) {
       const batchId = `batch_${randomUUID()}`;
       const now = new Date().toISOString();
@@ -468,7 +468,7 @@ api.patch(
         return;
       }
       // Throws IllegalTransitionError, which handle() turns into a 409 with the
-      // reason attached — the UI shows that sentence verbatim.
+      // reason attached - the UI shows that sentence verbatim.
       application = applyTransition(application, body.status as ApplicationStatus, { note: body.note }).application;
     }
 
@@ -676,7 +676,7 @@ api.get(
 );
 
 // ---------------------------------------------------------------------------
-// Internal — Cloud Scheduler and Pub/Sub only
+// Internal - Cloud Scheduler and Pub/Sub only
 // ---------------------------------------------------------------------------
 
 export const internal = Router();
@@ -770,7 +770,7 @@ internal.post(
        * rate-limits; Pub/Sub has no such cap and can deliver the whole batch at
        * once, so a transient 429 is the most likely failure here. Returning a
        * non-2xx asks Pub/Sub to redeliver with backoff, which is exactly the
-       * behaviour wanted — but only while attempts remain, because retrying a
+       * behaviour wanted - but only while attempts remain, because retrying a
        * permanent failure forever would spend a model call every time. The
        * count lives on the document, so it survives across deliveries.
        */

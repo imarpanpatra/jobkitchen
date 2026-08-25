@@ -1,5 +1,5 @@
 /**
- * Historical outcome analysis — patterns, and where to focus next.
+ * Historical outcome analysis - patterns, and where to focus next.
  *
  * The approach note promised that "over time, historical outcomes are analyzed
  * to identify patterns and recommend where the user should focus". This is that
@@ -52,7 +52,7 @@ function advanced(app: Application): boolean {
  * Checks both ends of every recorded transition, not just `to`. An application
  * sitting at Reject whose last transition reads `Interview -> Reject` did reach
  * Interview, and a funnel that counts only current status would erase every
- * interview that ended in a rejection — which is most of them.
+ * interview that ended in a rejection - which is most of them.
  */
 function everReached(app: Application, status: ApplicationStatus): boolean {
   return (
@@ -126,7 +126,7 @@ function segmentBy(
  * Build the full report.
  *
  * `matches` are the per-posting skill comparisons already computed by the
- * caller — passed in rather than recomputed here so this stays a pure function
+ * caller - passed in rather than recomputed here so this stays a pure function
  * over data it was handed, with no opinion about where the profile came from.
  */
 export function buildInsights(input: {
@@ -145,7 +145,7 @@ export function buildInsights(input: {
   const insights: Insight[] = [];
 
   // -------------------------------------------------------------------------
-  // Not enough data — say so, precisely, and stop.
+  // Not enough data - say so, precisely, and stop.
   // -------------------------------------------------------------------------
   if (applications.length < MIN_SAMPLE) {
     const short = MIN_SAMPLE - applications.length;
@@ -159,8 +159,8 @@ export function buildInsights(input: {
       confidence: 'low',
     });
 
-    // Skill gaps do not need outcome history — they only need analysed
-    // postings — so they are still worth surfacing this early.
+    // Skill gaps do not need outcome history - they only need analysed
+    // postings - so they are still worth surfacing this early.
     if (topGaps.length > 0) {
       insights.push(gapInsight(topGaps, matches.length));
     }

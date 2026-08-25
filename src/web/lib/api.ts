@@ -100,7 +100,7 @@ export interface SampleListing {
 /**
  * The bulk analysis pass answers in one of two shapes.
  *
- * `async` is the normal path — the work went to Pub/Sub and the caller polls
+ * `async` is the normal path - the work went to Pub/Sub and the caller polls
  * the batch. `sync` is the fallback for a deployment with no topic configured,
  * where the work ran inline and is already finished. Discriminating on `mode`
  * means the caller cannot read `costUsd` off a response that never had one.

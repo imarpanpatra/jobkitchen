@@ -2,7 +2,7 @@
  * The pipeline board plus the detail drawer.
  *
  * Status moves are offered as buttons rather than a free dropdown, and only the
- * legal ones render — the server would refuse the rest with a 409 anyway, so
+ * legal ones render - the server would refuse the rest with a 409 anyway, so
  * showing them would be an invitation to an error message.
  */
 
@@ -153,7 +153,7 @@ function ApplicationDetail({
             <SectionTitle>Move to</SectionTitle>
             <div className="flex flex-wrap gap-2">
               {NEXT_MOVES[application.status].length === 0 ? (
-                <p className="text-xs text-ink-500">Reject is terminal — create a new application to reopen this thread.</p>
+                <p className="text-xs text-ink-500">Reject is terminal - create a new application to reopen this thread.</p>
               ) : (
                 NEXT_MOVES[application.status].map((status) => (
                   <Button key={status} size="sm" onClick={() => onMove(status)}>
@@ -277,13 +277,13 @@ function DraftCard({ draft, onChanged }: { draft: Draft; onChanged: () => void }
             <div className="rounded-md border border-ink-850 bg-ink-900/60 px-3 py-2.5">
               <p className="text-[11px] font-medium uppercase tracking-wider text-ink-500">Grounded in</p>
               {draft.generation.exemplars.length === 0 ? (
-                <p className="mt-1 text-[11px] text-ink-500">No prior drafts qualified — written from the profile alone.</p>
+                <p className="mt-1 text-[11px] text-ink-500">No prior drafts qualified - written from the profile alone.</p>
               ) : (
                 <ul className="mt-1.5 space-y-1">
                   {draft.generation.exemplars.map((exemplar) => (
                     <li key={exemplar.draftId} className="text-[11px] leading-relaxed text-ink-300">
                       <span className="font-mono text-ink-500">{exemplar.sourceId ? `draft ${exemplar.sourceId}` : exemplar.draftId.slice(0, 12)}</span>
-                      {' — '}
+                      {' - '}
                       {exemplar.reason}
                     </li>
                   ))}

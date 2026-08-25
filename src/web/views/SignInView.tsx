@@ -43,7 +43,7 @@ export function SignInView() {
             <p className="font-medium text-ink-100">Identity Platform is not configured for this build.</p>
             <p className="text-xs leading-relaxed text-ink-500">
               Set <code className="font-mono text-flame-400">FIREBASE_API_KEY</code> and{' '}
-              <code className="font-mono text-flame-400">FIREBASE_AUTH_DOMAIN</code> on the Cloud Run service — they are read at runtime, so
+              <code className="font-mono text-flame-400">FIREBASE_AUTH_DOMAIN</code> on the Cloud Run service - they are read at runtime, so
               no rebuild is needed. See <code className="font-mono text-flame-400">deploy/README.md</code>.
             </p>
           </div>
@@ -100,7 +100,7 @@ function readableAuthError(error: unknown): string {
     'auth/invalid-credential': 'That email and password do not match an account.',
     'auth/invalid-email': 'That does not look like an email address.',
     'auth/weak-password': 'Password must be at least 6 characters.',
-    'auth/email-already-in-use': 'An account already exists for that email — sign in instead.',
+    'auth/email-already-in-use': 'An account already exists for that email - sign in instead.',
     'auth/popup-closed-by-user': 'The Google sign-in window closed before finishing.',
     'auth/operation-not-allowed': 'This sign-in method is not enabled on the Identity Platform tenant yet.',
     'auth/network-request-failed': 'Could not reach Identity Platform. Check the network and the API key.',

@@ -3,7 +3,7 @@
  *
  * The cost panel is not decoration. Code Kitchen scores an episode round on ROI
  * and cost-to-scale ("Mileage kitna deti hai"), so this reports measured spend
- * per generation and extrapolates it, from the token counts Vertex returned —
+ * per generation and extrapolates it, from the token counts Vertex returned -
  * not from an estimate.
  */
 
@@ -83,7 +83,7 @@ export function DashboardView({
         <Card>
           <CardHeader title="Mileage" subtitle="Measured Gemini spend, from the token counts Vertex returned." />
           {!usage || usage.calls === 0 ? (
-            <Empty title="No generations yet." hint="Cost is reported once something has actually been generated — no estimates here." />
+            <Empty title="No generations yet." hint="Cost is reported once something has actually been generated - no estimates here." />
           ) : (
             <div className="space-y-3.5 p-5">
               <Line label="Generations" value={String(usage.calls)} />

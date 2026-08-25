@@ -2,7 +2,7 @@
  * The bundled datasets, served to the browser.
  *
  * `data/` ships with the deployment so the live app can demonstrate the whole
- * pipeline without anyone having to find a CSV first — one click loads the
+ * pipeline without anyone having to find a CSV first - one click loads the
  * evaluation dataset, another loads the deliberately hostile one. Without this
  * the folder would be dead weight in the image.
  *
@@ -43,14 +43,14 @@ export const SAMPLES: SampleDescriptor[] = [
     id: 'edge-postings',
     kind: 'job_postings',
     filename: 'edge-cases-postings.csv',
-    label: 'Postings — hostile set',
+    label: 'Postings - hostile set',
     description: 'Duplicate ids, impossible dates, inverted ranges, missing fields. Every row gets a verdict.',
   },
   {
     id: 'edge-drafts',
     kind: 'drafts',
     filename: 'edge-cases-drafts.csv',
-    label: 'Drafts — hostile set',
+    label: 'Drafts - hostile set',
     description: 'Unresolvable jobId, unknown types, empty contents, a body ending in the word "sent".',
   },
 ];
@@ -59,7 +59,7 @@ export const SAMPLES: SampleDescriptor[] = [
  * Locate `data/`.
  *
  * Resolved from this module's own path rather than from `process.cwd()`,
- * because the working directory depends on how the process was launched —
+ * because the working directory depends on how the process was launched -
  * `npm start` from the repo root, `node dist/server/index.js` from anywhere,
  * or a buildpack entrypoint. The path from the compiled file is the one thing
  * that holds in all three.

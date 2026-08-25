@@ -73,7 +73,7 @@ export async function requireUser(req: AuthedRequest, res: Response, next: NextF
   }
 }
 
-/** The uid, or a thrown 500 — routes past requireUser always have one. */
+/** The uid, or a thrown 500 - routes past requireUser always have one. */
 export function uidOf(req: AuthedRequest): string {
   if (!req.uid) throw new Error('requireUser did not run before this handler');
   return req.uid;

@@ -12,8 +12,8 @@
  *
  * **Published over REST rather than with `@google-cloud/pubsub`.** Publishing is
  * one authenticated POST, and `google-auth-library` is already a dependency for
- * OIDC verification. Adding a second client library — with its own gRPC stack
- * and its own version surface — to send one JSON body would be weight the build
+ * OIDC verification. Adding a second client library - with its own gRPC stack
+ * and its own version surface - to send one JSON body would be weight the build
  * does not need.
  *
  * **The push subscription authenticates with the same OIDC path as Cloud
@@ -22,8 +22,8 @@
  * the same audience and service account. That is one fewer principal to create,
  * one fewer IAM binding to get wrong, and no new middleware.
  *
- * When `PUBSUB_TOPIC` is unset — local development, or a deployment where the
- * topic was never created — `queueEnabled()` is false and callers fall back to
+ * When `PUBSUB_TOPIC` is unset - local development, or a deployment where the
+ * topic was never created - `queueEnabled()` is false and callers fall back to
  * running the work synchronously. The feature degrades to the old behaviour
  * instead of failing.
  */
@@ -33,7 +33,7 @@ import type { Task } from '../../shared/types.js';
 
 const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/pubsub'] });
 
-/** The payload carried on the wire. Deliberately small — ids, not documents. */
+/** The payload carried on the wire. Deliberately small - ids, not documents. */
 export interface TaskMessage {
   taskId: string;
   ownerId: string;

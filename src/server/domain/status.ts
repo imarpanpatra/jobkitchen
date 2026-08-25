@@ -1,7 +1,7 @@
 /**
  * The application status machine.
  *
- * The track names exactly four phases — Applied, Interview, Offer, Reject — so
+ * The track names exactly four phases - Applied, Interview, Offer, Reject - so
  * those are the states, and nothing else is invented. What the track does not
  * say is which moves are legal, and that matters: a dashboard that lets a
  * rejected application slide back to "Interview" has no state machine, it has a
@@ -46,7 +46,7 @@ export function canTransition(from: ApplicationStatus, to: ApplicationStatus): T
       allowed: false,
       reason:
         options.length === 0
-          ? `${from} is terminal — create a new application instead of reopening this one`
+          ? `${from} is terminal - create a new application instead of reopening this one`
           : `${from} can only move to ${options.join(', ')}`,
     };
   }
@@ -116,8 +116,3 @@ export function daysUntil(iso: string | null, now: Date = new Date()): number | 
   return Math.ceil((then - now.getTime()) / 86_400_000);
 }
 
-/** The outcome an application reached, for weighting historical exemplars. */
-export function terminalOutcome(application: Application): ApplicationStatus | null {
-  if (application.status === 'Offer' || application.status === 'Reject') return application.status;
-  return application.status;
-}

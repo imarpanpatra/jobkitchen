@@ -73,7 +73,7 @@ describe('idempotent ingestion', () => {
     expect(rewrites).toEqual([]);
   });
 
-  it('updates rather than duplicates when a row’s content changes', async () => {
+  it('updates rather than duplicates when the content of a row changes', async () => {
     await importDataset();
 
     const edited = read('job-postings.csv').replace(
@@ -121,12 +121,12 @@ describe('derived applications', () => {
   it('creates one application per posting that carries drafts', async () => {
     const result = await importDataset();
 
-    // drafts.csv references postings 1,2,3,4,5,6,8,9,10,11 — ten distinct.
+    // drafts.csv references postings 1,2,3,4,5,6,8,9,10,11 - ten distinct.
     expect(result.derived.created).toBe(10);
     expect(db.countIn(COLLECTIONS.applications)).toBe(10);
   });
 
-  it('dates the application from the posting’s <from>, not the import time', async () => {
+  it('dates the application from the <from> on the posting, not the import time', async () => {
     await importDataset();
 
     const apps = db.all(COLLECTIONS.applications).map((r) => r.value as unknown as Application);

@@ -4,7 +4,7 @@
  * One dark palette, defined once as tokens.
  *
  * The status colours are the only place hue carries meaning, so they are named
- * for the state rather than the colour — a later palette change cannot then
+ * for the state rather than the colour - a later palette change cannot then
  * silently make "Reject" green.
  */
 @theme {
@@ -33,8 +33,8 @@
 /*
  * Light mode by token inversion.
  *
- * Every component already speaks in `ink-*` steps — ink-950 is the page, ink-100
- * is the text — so light mode redefines what those steps mean rather than
+ * Every component already speaks in `ink-*` steps - ink-950 is the page, ink-100
+ * is the text - so light mode redefines what those steps mean rather than
  * touching a single component. The scale inverts: the darkest token becomes the
  * lightest surface. Nothing in the app knows the theme changed, which is why
  * this cannot drift out of sync one component at a time.

@@ -3,7 +3,7 @@
  *
  * This screen exists to make the pipeline's verdict legible. Every row of the
  * uploaded dataset appears with its outcome, the reason code behind it, and any
- * repair the parser had to apply — because "12 rows imported" is a claim, and a
+ * repair the parser had to apply - because "12 rows imported" is a claim, and a
  * per-row table is evidence.
  *
  * Dry run is the default. Validating a dataset should not be a destructive act.
@@ -110,7 +110,7 @@ export function IngestView({ onImported }: { onImported: () => void }) {
               Hostile dataset
             </Button>
             <span className="text-[11px] text-ink-700">
-              the hostile set is 27 rows of malformed input — every one gets a verdict rather than a stack trace
+              the hostile set is 27 rows of malformed input - every one gets a verdict rather than a stack trace
             </span>
           </div>
         )}
@@ -140,7 +140,7 @@ export function IngestView({ onImported }: { onImported: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-800 px-5 py-4">
           <label className="flex cursor-pointer items-center gap-2.5 text-xs text-ink-300">
             <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} className="h-3.5 w-3.5 accent-flame-500" />
-            Dry run — parse, resolve references and report, but write nothing
+            Dry run - parse, resolve references and report, but write nothing
           </label>
 
           <div className="flex items-center gap-3">
@@ -183,7 +183,7 @@ function ReportPanel({ report }: { report: CombinedIngestReport }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        {report.dryRun ? <Badge tone="warn">dry run — nothing written</Badge> : <Badge tone="good">{written} document(s) written</Badge>}
+        {report.dryRun ? <Badge tone="warn">dry run - nothing written</Badge> : <Badge tone="good">{written} document(s) written</Badge>}
         <Badge>{report.durationMs} ms end to end</Badge>
       </div>
 
@@ -206,7 +206,7 @@ function ReportPanel({ report }: { report: CombinedIngestReport }) {
           </ul>
           {report.derived.skipped > 0 && (
             <p className="border-t border-ink-850 px-5 py-2.5 text-[11px] text-ink-500">
-              {report.derived.skipped} posting(s) already tracked — skipped.
+              {report.derived.skipped} posting(s) already tracked - skipped.
             </p>
           )}
         </Card>
@@ -274,7 +274,7 @@ function RowLine({ row }: { row: RowReport }) {
   return (
     <tr className="border-b border-ink-850/70 align-top last:border-0">
       <td className="px-5 py-2.5 font-mono text-ink-500">{row.line}</td>
-      <td className="px-3 py-2.5 font-mono text-ink-300">{row.sourceId ?? '—'}</td>
+      <td className="px-3 py-2.5 font-mono text-ink-300">{row.sourceId ?? '-'}</td>
       <td className={cx('px-3 py-2.5 font-medium', OUTCOME_TONE[row.outcome])}>{OUTCOME_LABEL[row.outcome]}</td>
       <td className="px-3 py-2.5 text-ink-300">
         {row.detail && (

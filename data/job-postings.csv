@@ -2,7 +2,7 @@
 # <id>, <from>, <to>, <type>, <description>
 #
 # Rows 1 and 2 are copied verbatim from the track brief. Note that row 1 has SIX
-# comma-separated tokens for a FIVE-column schema — the comma before "Bengaluru"
+# comma-separated tokens for a FIVE-column schema - the comma before "Bengaluru"
 # is unquoted. Most of the rows below share that shape, because that is what the
 # brief's own example looks like.
 1, 2026-06-01, 2026-06-30, full-time, Senior Backend Engineer - Python, Bengaluru

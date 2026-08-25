@@ -17,8 +17,8 @@
  * re-joined into it with their original delimiter, and the repair is recorded
  * on the row report rather than hidden.
  *
- * Quoted fields still parse by the RFC rules — the drafts dataset quotes its
- * `<contents>` column, which contains both commas and newlines — so quoting
+ * Quoted fields still parse by the RFC rules - the drafts dataset quotes its
+ * `<contents>` column, which contains both commas and newlines - so quoting
  * wins wherever it is present and the greedy rule only ever fires on rows that
  * would otherwise be discarded.
  */
@@ -66,13 +66,27 @@ function splitRecords(text: string): Array<{ line: number; text: string }> {
       continue;
     }
 
-    if (!inQuotes && (ch === '\n' || ch === '\r')) {
+    if (ch === '\n' || ch === '\r') {
       // Consume CRLF as one break so Windows-authored files do not double-count.
-      if (ch === '\r' && text[i + 1] === '\n') i += 1;
-      if (current.trim() !== '') records.push({ line: startLine, text: current });
-      current = '';
+      const crlf = ch === '\r' && text[i + 1] === '\n';
+
+      if (!inQuotes) {
+        if (crlf) i += 1;
+        if (current.trim() !== '') records.push({ line: startLine, text: current });
+        current = '';
+        line += 1;
+        startLine = line;
+        continue;
+      }
+
+      // Inside quotes the newline is data, not a record break - but it is still
+      // a physical line. Not counting it here made every row after a multi-line
+      // quoted field report a line number too low, which points the user at the
+      // wrong row in their own file. The drafts schema quotes <contents>, so
+      // this is the common case, not an exotic one.
+      current += crlf ? '\r\n' : ch;
+      if (crlf) i += 1;
       line += 1;
-      startLine = line;
       continue;
     }
 
@@ -130,10 +144,22 @@ export function looksLikeHeader(values: string[], columns: ColumnSpec[]): boolea
   return hits >= Math.min(2, columns.length);
 }
 
+/**
+ * Sniff the delimiter from the first line that carries data.
+ *
+ * Comment lines are skipped: every dataset here opens with `#` prose that
+ * describes the schema in prose full of commas, so sampling the first non-empty
+ * line would read a tab-separated file as comma-separated.
+ */
 export function detectDelimiter(text: string): Delimiter {
-  const firstLine = text.split(/\r?\n/).find((l) => l.trim() !== '') ?? '';
-  const tabs = (firstLine.match(/\t/g) ?? []).length;
-  const commas = (firstLine.match(/,/g) ?? []).length;
+  const sample =
+    text.split(/\r?\n/).find((l) => {
+      const t = l.trim();
+      return t !== '' && !t.startsWith('#') && !t.startsWith('//');
+    }) ?? '';
+
+  const tabs = (sample.match(/\t/g) ?? []).length;
+  const commas = (sample.match(/,/g) ?? []).length;
   return tabs > commas ? '\t' : ',';
 }
 
@@ -151,8 +177,8 @@ export interface TokenizeResult {
 /**
  * Tokenize a delimited document against a column schema.
  *
- * Rows are returned even when they are malformed — a row with too few columns
- * comes back padded and flagged — because the caller owes the evaluator a
+ * Rows are returned even when they are malformed - a row with too few columns
+ * comes back padded and flagged - because the caller owes the evaluator a
  * per-row verdict, and a parser that throws on line 7 of a 200-line file
  * destroys the other 199 verdicts.
  */
@@ -176,7 +202,7 @@ export function tokenize(text: string, options: TokenizeOptions): TokenizeResult
 
     // The header check keys off "no data row seen yet", not "record index 0".
     // Leading comment lines shift the index, and an index-based check would let
-    // the header through as data — producing a posting whose id is literally
+    // the header through as data - producing a posting whose id is literally
     // "<id>".
     if (!headerSkipped && rows.length === 0 && looksLikeHeader(values, columns)) {
       headerSkipped = true;
@@ -190,7 +216,7 @@ export function tokenize(text: string, options: TokenizeOptions): TokenizeResult
         // Absorb exactly the overflow into the greedy column and leave the
         // columns that follow it intact. The drafts schema puts its greedy
         // <contents> column *before* <status>, so a merge that ran to the end
-        // of the row would eat the status token — which is precisely the bug
+        // of the row would eat the status token - which is precisely the bug
         // this arithmetic exists to avoid.
         const overflow = values.length - width;
         const absorbed = values.slice(greedyIndex, greedyIndex + 1 + overflow);

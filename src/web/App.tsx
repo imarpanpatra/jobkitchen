@@ -58,7 +58,7 @@ export function App() {
   /*
    * Health has to land before anything else: it carries the Identity Platform
    * config the client signs in with, and it reports whether the server is
-   * running with auth bypassed — which decides whether a sign-in screen is even
+   * running with auth bypassed - which decides whether a sign-in screen is even
    * meaningful. So configure auth from the health payload, then start watching.
    */
   useEffect(() => {

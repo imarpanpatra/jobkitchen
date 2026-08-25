@@ -4,7 +4,7 @@
  *
  * Prompts live here as data rather than being assembled inline at the call
  * site, so the exact instruction that produced a stored draft is one file to
- * read — and the token budget of each is visible in one place.
+ * read - and the token budget of each is visible in one place.
  */
 
 import type {
@@ -36,7 +36,7 @@ const ANALYSIS_SCHEMA = {
 const ANALYSIS_SYSTEM = [
   'You extract structured fields from a terse job posting line.',
   'The input is often a single line such as "Senior Backend Engineer - Python, Bengaluru".',
-  'Report only what the text supports. If the company is not named, return null for company —',
+  'Report only what the text supports. If the company is not named, return null for company -',
   'do not infer an employer from the role or the city. Same for location.',
   'skills must be concrete technologies or disciplines named or strongly implied by the text.',
   'summary is one sentence, under 25 words.',
@@ -133,7 +133,7 @@ function postingBlock(posting: JobPosting | null): string {
 /**
  * Exemplars are labelled with their outcome in the prompt itself. The model is
  * told to imitate the voice of the successful ones and to treat the rejected
- * one as a counter-example — which is only possible because the retriever
+ * one as a counter-example - which is only possible because the retriever
  * carries the outcome through instead of flattening everything into "context".
  */
 function exemplarBlock(exemplars: RetrievedExemplar[]): string {
@@ -145,10 +145,10 @@ function exemplarBlock(exemplars: RetrievedExemplar[]): string {
     const outcome = exemplar.outcome ?? 'no recorded outcome';
     const guidance =
       exemplar.outcome === 'Offer' || exemplar.outcome === 'Interview'
-        ? 'This one worked — match its voice, structure and level of specificity.'
+        ? 'This one worked - match its voice, structure and level of specificity.'
         : exemplar.outcome === 'Reject'
-          ? 'This one did not work — do not reproduce its structure or its generic phrasing.'
-          : 'Outcome unknown — use it only for voice, not for structure.';
+          ? 'This one did not work - do not reproduce its structure or its generic phrasing.'
+          : 'Outcome unknown - use it only for voice, not for structure.';
 
     return [
       `--- prior draft ${index + 1} (outcome: ${outcome}) ---`,
@@ -170,8 +170,8 @@ const COVER_LETTER_SYSTEM = [
 
 const FOLLOW_UP_SYSTEM = [
   'You write short follow-up emails after a job application. Six sentences at most.',
-  'Open with the specific role and when they applied. Add one line of new value — a relevant',
-  'shipped thing, a question about the team — then a single clear ask. No guilt, no chasing,',
+  'Open with the specific role and when they applied. Add one line of new value - a relevant',
+  'shipped thing, a question about the team - then a single clear ask. No guilt, no chasing,',
   'no "just circling back". Include a subject line as the first line, prefixed "Subject: ".',
   'Never invent an interviewer\'s name or a conversation that did not happen. Plain text.',
 ].join(' ');

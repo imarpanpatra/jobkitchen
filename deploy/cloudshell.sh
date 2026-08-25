@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# JobKitchen — one-shot deploy into a Google Cloud Skills Boost sandbox.
+# JobKitchen - one-shot deploy into a Google Cloud Skills Boost sandbox.
 #
 # Run this in Cloud Shell (the >_ icon in the console), from the repo root:
 #
@@ -57,10 +57,10 @@ gcloud services enable \
 # ---------------------------------------------------------------------------
 # A Native-mode database in the same region as the service. Creating one that
 # already exists is an error rather than a no-op, so the failure is swallowed
-# deliberately here — this script has to be re-runnable.
+# deliberately here - this script has to be re-runnable.
 step "Creating the Firestore database (skipped if it exists)"
 gcloud firestore databases create --location="${REGION}" --type=firestore-native 2>/dev/null \
-  || echo "    already exists — continuing"
+  || echo "    already exists - continuing"
 
 # ---------------------------------------------------------------------------
 # 3. Service accounts
@@ -98,10 +98,17 @@ gcloud pubsub topics create "${TOPIC}" 2>/dev/null || echo "    ${TOPIC} already
 step "Letting the Pub/Sub service agent mint OIDC tokens"
 PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
 PUBSUB_AGENT="service-${PROJECT_NUMBER}@gcp-sa-pubsub.iam.gserviceaccount.com"
+
+# The service agent is created lazily, and enabling the API does not always
+# create it before the next command runs. Granting a role to a principal that
+# does not exist yet fails, and the failure is easy to miss - the subscription
+# is still created and then silently never delivers. Force it into existence
+# first; this is a no-op when it already exists.
+gcloud beta services identity create --service=pubsub.googleapis.com --project="${PROJECT_ID}" >/dev/null 2>&1 || true
 gcloud iam service-accounts add-iam-policy-binding "${SCHEDULER_EMAIL}" \
   --member="serviceAccount:${PUBSUB_AGENT}" \
   --role=roles/iam.serviceAccountTokenCreator >/dev/null 2>&1 \
-  || echo "    !! could not grant tokenCreator to ${PUBSUB_AGENT} — async analysis will fall back to synchronous"
+  || echo "    !! could not grant tokenCreator to ${PUBSUB_AGENT} - async analysis will fall back to synchronous"
 
 # ---------------------------------------------------------------------------
 # 4. Identity Platform web API key
@@ -112,7 +119,7 @@ gcloud iam service-accounts add-iam-policy-binding "${SCHEDULER_EMAIL}" \
 step "Looking up a browser API key"
 # `api-keys list` never returns the secret. keyString is only populated by a
 # separate get-key-string call, so asking list for it yields an empty string
-# even when the project already has a key — which then creates a fresh key on
+# even when the project already has a key - which then creates a fresh key on
 # every run. Look the existing one up properly, and only create as a fallback.
 API_KEY="${API_KEY:-}"
 if [[ -z "${API_KEY}" ]]; then
@@ -130,7 +137,7 @@ if [[ -z "${API_KEY}" ]]; then
   [[ -n "${API_KEY}" ]] && echo "    created one"
 fi
 # Without a key the browser cannot sign in, and DEV_AUTH_BYPASS refuses to run
-# in production — so the app would deploy and be completely unusable. The
+# in production - so the app would deploy and be completely unusable. The
 # warning is repeated in the closing banner because an 8-minute build scrolls
 # this off the screen.
 if [[ -z "${API_KEY}" ]]; then
@@ -163,7 +170,7 @@ SERVICE_URL="$(gcloud run services describe "${SERVICE}" --region="${REGION}" --
 echo "    ${SERVICE_URL}"
 
 # The OIDC audience must equal the service URL, which is only known after the
-# first deploy — hence the second, cheap update rather than one big command.
+# first deploy - hence the second, cheap update rather than one big command.
 step "Pinning the scheduler audience to the deployed URL"
 gcloud run services update "${SERVICE}" \
   --region="${REGION}" \
@@ -196,7 +203,7 @@ gcloud scheduler jobs create http jobkitchen-nudges "${SCHEDULE_ARGS[@]}" 2>/dev
 # 7. Pub/Sub push subscription
 # ---------------------------------------------------------------------------
 # Created last, because both the endpoint and the OIDC audience are the service
-# URL. The audience must match exactly — same rule as the scheduler.
+# URL. The audience must match exactly - same rule as the scheduler.
 step "Wiring the Pub/Sub push subscription to the service"
 PUSH_ARGS=(
   --topic="${TOPIC}"
@@ -237,7 +244,7 @@ EOF
 
 if [[ "${API_KEY_OK}" == "no" ]]; then
   cat <<EOF
-  !! NO BROWSER API KEY — sign-in will not work and the app is unusable.
+  !! NO BROWSER API KEY - sign-in will not work and the app is unusable.
      /api/health will report "firebase": null.
      Enable Identity Platform in the console (link above), copy the Web API
      key, then re-run:  API_KEY=xxxx bash deploy/cloudshell.sh

@@ -2,7 +2,7 @@
  * The nudge inbox, and the rules that produced it.
  *
  * The rule list is rendered from the server's own `/nudges/rules`, so what the
- * user reads is what the engine actually runs — not a paraphrase in the UI that
+ * user reads is what the engine actually runs - not a paraphrase in the UI that
  * drifts the first time a threshold changes.
  */
 
@@ -29,7 +29,7 @@ export function NudgesView({ nudges, onChanged }: { nudges: Nudge[]; onChanged: 
       const result = await apiClient.runNudges();
       setNotice(
         `Scanned ${result.scanned} application(s): ${result.raised} new nudge(s), ${result.unchanged} already raised.` +
-          (result.unchanged > 0 ? ' Re-running is a no-op by design — nudge ids are derived from the rule and the due date.' : ''),
+          (result.unchanged > 0 ? ' Re-running is a no-op by design - nudge ids are derived from the rule and the due date.' : ''),
       );
       onChanged();
     } catch (err) {

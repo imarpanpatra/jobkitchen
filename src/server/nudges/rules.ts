@@ -4,8 +4,8 @@
  * Every rule is a pure function of (application, context, now). That matters
  * for one reason above all: **idempotency**. The nudge id is derived from
  * (applicationId, ruleId, the day it is due), so Cloud Scheduler can fire the
- * runner twice at 09:00 — retries, overlapping executions, a manual run during
- * a demo — and the user still sees one nudge. A scheduler that produces
+ * runner twice at 09:00 - retries, overlapping executions, a manual run during
+ * a demo - and the user still sees one nudge. A scheduler that produces
  * duplicate reminders trains the user to ignore all of them.
  *
  * Thresholds are deliberately conservative. A follow-up at day 7 is a
@@ -53,7 +53,7 @@ function roleLabel(application: Application): string {
 export const RULES: Rule[] = [
   {
     id: 'follow_up_due',
-    describe: `Applied ${FOLLOW_UP_AFTER_DAYS}+ days ago with no contact since — draft a follow-up.`,
+    describe: `Applied ${FOLLOW_UP_AFTER_DAYS}+ days ago with no contact since - draft a follow-up.`,
     evaluate(application, context, now) {
       if (application.status !== 'Applied') return null;
 
@@ -78,7 +78,7 @@ export const RULES: Rule[] = [
 
   {
     id: 'unsent_draft',
-    describe: 'A draft has been sitting unsent — send it or bin it.',
+    describe: 'A draft has been sitting unsent - send it or bin it.',
     evaluate(application, context, now) {
       if (application.status === 'Reject') return null;
 
@@ -89,7 +89,7 @@ export const RULES: Rule[] = [
        * How old is an unsent draft?
        *
        * For one this app generated, `updatedAt` is the answer. For one that
-       * arrived through ingest it is not — it records when the row was
+       * arrived through ingest it is not - it records when the row was
        * imported, which for a historical dataset is "seconds ago". Keying off
        * it would mean this rule could never fire on the evaluation data at all:
        * a letter written months ago and never sent would read as brand new.
@@ -119,7 +119,7 @@ export const RULES: Rule[] = [
 
   {
     id: 'interview_silence',
-    describe: `No movement for ${INTERVIEW_SILENCE_DAYS}+ days while at Interview — check in.`,
+    describe: `No movement for ${INTERVIEW_SILENCE_DAYS}+ days while at Interview - check in.`,
     evaluate(application, _context, now) {
       if (application.status !== 'Interview') return null;
 
@@ -159,7 +159,7 @@ export const RULES: Rule[] = [
         title: `${roleLabel(application)} closes in ${left} day(s)`,
         body: `The posting closes on ${context.posting.openTo} and nothing has gone out yet. After it closes, the follow-up window closes with it.`,
         action: 'generate_cover_letter',
-        // Due at the deadline, not now — so the id is stable across every run
+        // Due at the deadline, not now - so the id is stable across every run
         // between today and the close date.
         dueAt: `${context.posting.openTo}T09:00:00.000Z`,
       };
@@ -179,7 +179,7 @@ export const RULES: Rule[] = [
         ruleId: 'offer_pending',
         applicationId: application.id,
         jobId: application.jobId,
-        title: `Offer open ${since} days — ${roleLabel(application)}`,
+        title: `Offer open ${since} days - ${roleLabel(application)}`,
         body: 'Offers expire. Either respond, or ask for a written extension in writing today.',
         action: null,
         dueAt: now.toISOString(),
@@ -195,10 +195,16 @@ export const RULES: Rule[] = [
  * same day for the same rule collapse onto one document. A rule whose dueAt is
  * a fixed deadline (closing_soon) therefore produces exactly one nudge no
  * matter how many times the scheduler fires before that date.
+ *
+ * Application and job ids are UUIDs, so an id built on either is already unique
+ * across accounts. The fallback is not: an owner-less "global" scope would be
+ * one document shared by every user, and the last sweep to run would overwrite
+ * the rest. Only that branch needs the owner, so scoping it there keeps every
+ * existing nudge id byte-identical.
  */
 export function nudgeIdFor(ownerId: string, pending: PendingNudge): string {
   const day = pending.dueAt.slice(0, 10);
-  const scope = pending.applicationId ?? pending.jobId ?? 'global';
+  const scope = pending.applicationId ?? pending.jobId ?? `global_${ownerId}`;
   return `${scope}__${pending.ruleId}__${day}`.replace(/[^A-Za-z0-9_-]/g, '_');
 }
 

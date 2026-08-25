@@ -2,8 +2,8 @@
  * Match scoring and skill-gap detection.
  *
  * The approach note promised a match score and a skill-gap list. Both inputs
- * already exist as structured data — `JobAnalysis.skills` is what Gemini pulled
- * out of the posting, `UserProfile.skills` is what the user says they have — so
+ * already exist as structured data - `JobAnalysis.skills` is what Gemini pulled
+ * out of the posting, `UserProfile.skills` is what the user says they have - so
  * this is a comparison, not another model call. Doing it in code rather than
  * asking Gemini "how good a fit is this?" means the number is reproducible,
  * costs nothing, and can be explained to the user token by token.
@@ -16,11 +16,11 @@
  *
  * Containment is deliberately token-wise rather than substring-wise. Plain
  * `includes()` would match "Java" inside "JavaScript" and hand the user a
- * confident, wrong result — the same class of silent-corruption bug the ingest
+ * confident, wrong result - the same class of silent-corruption bug the ingest
  * parser exists to avoid.
  *
  * A score with nothing behind it is worse than no score, so when the posting
- * has not been analysed — or its analysis named no skills — this returns a null
+ * has not been analysed - or its analysis named no skills - this returns a null
  * score carrying the reason, exactly like `canTransition` returns a refusal
  * with a reason rather than a bare false.
  */
@@ -139,7 +139,7 @@ export function scoreMatch(analysis: JobAnalysis | undefined | null, profile: Us
       matched: [],
       missing: required,
       requiredCount: required.length,
-      reason: 'your profile lists no skills yet — add them to get a real score',
+      reason: 'your profile lists no skills yet - add them to get a real score',
     };
   }
 

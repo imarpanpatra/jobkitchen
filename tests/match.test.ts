@@ -124,7 +124,7 @@ describe('scoreMatch', () => {
     expect(result.matched).toEqual(['Python', 'PostgreSQL']);
   });
 
-  it('reports the gap in the posting’s own spelling', () => {
+  it('reports the gap in the spelling the posting used', () => {
     const result = scoreMatch(analysis(['Python', 'Kubernetes']), profile(['Python']));
     expect(result.score).toBe(50);
     expect(result.missing).toEqual(['Kubernetes']);
@@ -149,7 +149,7 @@ describe('scoreMatch', () => {
     expect(result.missing).toEqual(['JavaScript']);
   });
 
-  it('returns a null score — not zero — when the posting is unanalysed', () => {
+  it('returns a null score - not zero - when the posting is unanalysed', () => {
     const result = scoreMatch(undefined, profile(['Python']));
     expect(result.score).toBeNull();
     expect(result.reason).toMatch(/not analysed/);
@@ -264,7 +264,7 @@ describe('buildInsights', () => {
 
     const report = buildInsights({ applications: apps, jobs: [job()], drafts: [], matches: [], now: NOW });
 
-    // a1 reached Interview before being rejected — that still happened.
+    // a1 reached Interview before being rejected - that still happened.
     expect(report.funnel.interview).toBe(1);
     expect(report.funnel.offer).toBe(1);
     expect(report.funnel.reject).toBe(1);
@@ -338,7 +338,7 @@ describe('buildInsights', () => {
     expect(rec?.confidence).toBe('high');
   });
 
-  it('is deterministic — same input, same report', () => {
+  it('is deterministic - same input, same report', () => {
     const apps = Array.from({ length: 6 }, (_, i) => application({ id: `a${i}` }));
     const args = { applications: apps, jobs: [job()], drafts: [], matches: [], now: NOW };
     expect(JSON.stringify(buildInsights(args))).toBe(JSON.stringify(buildInsights(args)));

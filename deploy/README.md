@@ -1,6 +1,6 @@
 # Deploying JobKitchen
 
-Everything runs in **Cloud Shell** in the browser — nothing needs installing
+Everything runs in **Cloud Shell** in the browser - nothing needs installing
 locally.
 
 ## The short version
@@ -21,7 +21,7 @@ Then do the one thing that is a console click and cannot be scripted reliably:
 
 ## How it builds
 
-There is no Dockerfile and Docker is never needed — not on your machine, not
+There is no Dockerfile and Docker is never needed - not on your machine, not
 anywhere. `gcloud run deploy --source` uploads the source to **Cloud Build**,
 which uses **Google Cloud buildpacks**: they detect Node from `package.json`,
 run `npm run build`, drop the devDependencies, and start the container with
@@ -34,7 +34,7 @@ upload, since both are regenerated in the cloud.
 | --- | --- |
 | Cloud Run service `jobkitchen` | The API and the web app, one container |
 | Firestore (Native mode) | Postings, applications, drafts, nudges, usage |
-| Service account `jobkitchen-run` | Runtime identity — Firestore + Vertex AI only |
+| Service account `jobkitchen-run` | Runtime identity - Firestore + Vertex AI only |
 | Service account `jobkitchen-sched` | The only principal allowed to call the sweep |
 | Cloud Scheduler `jobkitchen-nudges` | Daily 09:00 IST nudge sweep, OIDC-authenticated |
 | Pub/Sub topic `jobkitchen-tasks` | Bulk analysis fan-out, one message per posting |
@@ -134,5 +134,5 @@ gcloud run services update jobkitchen --region us-central1 --remove-env-vars PUB
 
 At the sandbox's scale this is close to free. The service scales to zero
 (`min-instances=0`), Firestore stays inside its free daily quota at this data
-size, and the only metered spend is Gemini — which the dashboard reports per
+size, and the only metered spend is Gemini - which the dashboard reports per
 generation from Vertex's own token counts rather than estimating.

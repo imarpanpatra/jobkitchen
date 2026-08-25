@@ -53,7 +53,7 @@ export function PostingsView({
   /**
    * Kick off the bulk pass.
    *
-   * Normally this returns immediately with a batch id — the work is on Pub/Sub —
+   * Normally this returns immediately with a batch id - the work is on Pub/Sub -
    * so the button hands off to a poller rather than holding the request open for
    * however long twenty Gemini calls take. The synchronous shape is still
    * handled, because a deployment with no topic configured falls back to it.
@@ -76,7 +76,7 @@ export function PostingsView({
         return;
       }
 
-      setNotice(`Queued ${result.queued} posting(s) on Pub/Sub — analysing in the background.`);
+      setNotice(`Queued ${result.queued} posting(s) on Pub/Sub - analysing in the background.`);
       await pollBatch(result.batchId);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
@@ -222,7 +222,7 @@ export function PostingsView({
  * An unscored posting renders its reason rather than a 0% bar: "not analysed
  * yet" and "you match none of these" are different facts and must not look the
  * same. The bar is accompanied by the raw counts for the same reason the ingest
- * report shows its repairs — a number nobody can check is not worth much.
+ * report shows its repairs - a number nobody can check is not worth much.
  */
 function MatchSummary({ match }: { match: SkillMatch }) {
   if (match.score === null) {

@@ -19,7 +19,7 @@
  *   deliberately broken row wants to see it handled, not vanish.
  *
  * - **Bounded writes.** Firestore commits cap at 500 mutations; BulkWriter
- *   handles the chunking and retries. Reads are batched too — resolving 200
+ *   handles the chunking and retries. Reads are batched too - resolving 200
  *   draft references costs a handful of `getAll` calls, not 200 round trips.
  */
 
@@ -66,7 +66,7 @@ function hashOf(value: unknown): string {
 export async function ingest(inputs: IngestInput[], options: IngestOptions): Promise<CombinedIngestReport> {
   const startedAt = Date.now();
 
-  // Postings first, always — the drafts pass depends on the ids it mints.
+  // Postings first, always - the drafts pass depends on the ids it mints.
   const ordered = [...inputs].sort((a, b) => (a.kind === 'job_postings' ? -1 : b.kind === 'job_postings' ? 1 : 0));
 
   const reports: IngestReport[] = [];
@@ -90,7 +90,7 @@ export async function ingest(inputs: IngestInput[], options: IngestOptions): Pro
 /**
  * Turn stored postings-with-drafts into tracked applications.
  *
- * The evaluation datasets never mention an application — they describe postings
+ * The evaluation datasets never mention an application - they describe postings
  * and the letters written for them. Stopping there would leave the product's own
  * pipeline empty on the exact data it was built to ingest: nothing in the
  * funnel, nothing for the nudge rules to evaluate, nothing to move through
@@ -175,7 +175,7 @@ async function deriveApplications(options: IngestOptions): Promise<DerivationRep
     void bulk.set(db.collection(COLLECTIONS.applications).doc(id), application, { merge: true });
     report.created += 1;
     report.details.push(
-      `posting ${job.sourceId} (${application.role}) — ${draftCount} draft(s), applied ${appliedAt.slice(0, 10)} from <from>`,
+      `posting ${job.sourceId} (${application.role}) - ${draftCount} draft(s), applied ${appliedAt.slice(0, 10)} from <from>`,
     );
   }
 
@@ -390,7 +390,7 @@ async function ingestDrafts(
       } else if (storedJobIds.get(ref)) {
         jobId = docIdFor(options.ownerId, 'job', ref);
       } else {
-        // Stored, flagged, and still searchable — but excluded from the
+        // Stored, flagged, and still searchable - but excluded from the
         // exemplar pool, because a letter whose posting is unknown cannot be
         // attributed to an outcome.
         entry.report.outcome = 'quarantined';

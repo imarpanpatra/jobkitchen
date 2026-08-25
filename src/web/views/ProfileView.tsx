@@ -3,7 +3,7 @@
  *
  * This is the grounding for every generated letter. Without it the model has
  * nothing but the posting to work from and writes the generic letter the whole
- * product exists to avoid — so the empty state says that out loud rather than
+ * product exists to avoid - so the empty state says that out loud rather than
  * letting the user discover it through a bad draft.
  */
 
@@ -108,7 +108,7 @@ export function ProfileView({ onSaved }: { onSaved: () => void }) {
           />
         </Field>
 
-        <Field label="Background" hint="what you have actually shipped — specifics beat adjectives">
+        <Field label="Background" hint="what you have actually shipped - specifics beat adjectives">
           <Textarea
             rows={8}
             value={profile.background}

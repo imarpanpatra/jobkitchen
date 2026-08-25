@@ -40,7 +40,7 @@ export function initialTheme(): Theme {
  * Apply a theme to the document.
  *
  * Dark removes the attribute rather than setting `data-theme="dark"`, so the
- * default styling path is the one with no attribute at all — the same CSS that
+ * default styling path is the one with no attribute at all - the same CSS that
  * renders before this module has run.
  */
 export function applyTheme(theme: Theme): void {

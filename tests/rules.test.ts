@@ -115,7 +115,7 @@ describe('nudge rules', () => {
 
   it('dates an imported draft from the application, not from when it was imported', () => {
     // sourceId set means this row came from a dataset, so updatedAt is the
-    // import time — seconds ago. The application is 40 days old, and that is
+    // import time - seconds ago. The application is 40 days old, and that is
     // the age that matters.
     const old = application({ appliedAt: daysAgo(40) });
     const justImported = draft({ sourceId: '7', status: 'draft', updatedAt: NOW.toISOString() });
@@ -182,7 +182,7 @@ describe('nudge idempotency', () => {
       now: new Date(NOW.getTime() + 86_400_000),
     }).find((n) => n.ruleId === 'closing_soon')!;
 
-    // Different run days, same due date — one nudge, not two.
+    // Different run days, same due date - one nudge, not two.
     expect(nudgeIdFor('user_1', today)).toBe(nudgeIdFor('user_1', tomorrow));
   });
 
@@ -259,8 +259,8 @@ describe('exemplar retrieval', () => {
   });
 
   it('keeps a rejected letter as a labelled counter-example rather than dropping it', () => {
-    // generate.ts prompts differently on a Reject outcome — "do not reproduce
-    // its structure" — so the retriever must pass rejections through with the
+    // generate.ts prompts differently on a Reject outcome - "do not reproduce
+    // its structure" - so the retriever must pass rejections through with the
     // outcome attached, not silently withhold the only history there is.
     const target = posting({ id: 'job_target', description: 'Data Platform Engineer' });
     const found = retrieveExemplars({

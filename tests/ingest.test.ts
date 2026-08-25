@@ -1,8 +1,8 @@
 /**
  * End-to-end pipeline tests against the real files in data/.
  *
- * These run the whole ingest service — parse, de-duplicate, resolve references,
- * report — in dry-run mode, which touches Firestore not at all. So the pipeline
+ * These run the whole ingest service - parse, de-duplicate, resolve references,
+ * report - in dry-run mode, which touches Firestore not at all. So the pipeline
  * the evaluator will exercise is the pipeline under test here, with no emulator
  * and no credentials.
  */
@@ -48,8 +48,8 @@ describe('the shipped dataset', () => {
   });
 
   it('resolves drafts against postings created in the same request', async () => {
-    // Drafts reference <jobId> 1..11. None of those postings exist in storage —
-    // this is a dry run — so every one must resolve against the payload itself.
+    // Drafts reference <jobId> 1..11. None of those postings exist in storage -
+    // this is a dry run - so every one must resolve against the payload itself.
     const result = await ingest(
       [
         { kind: 'job_postings', text: read('job-postings.csv') },
@@ -81,7 +81,7 @@ describe('the shipped dataset', () => {
     expect(result.reports.every((r) => r.writes === 0)).toBe(true);
   });
 
-  it('keeps the location from the brief’s unquoted-comma row', async () => {
+  it('keeps the location from the unquoted-comma row from the brief', async () => {
     const result = await ingest([{ kind: 'job_postings', text: read('job-postings.csv') }], { ownerId: OWNER, dryRun: true });
     const row = sectionFor(result.reports, 'job_postings').rows.find((r) => r.sourceId === '1');
     expect(row?.outcome).toBe('created');
@@ -119,7 +119,7 @@ describe('the hostile dataset', () => {
   });
 
   // The hostile drafts reference jobIds 1, 2 and 9999. Supplying the real
-  // postings (ids 1..12) means 1 and 2 resolve and only 9999 does not — which
+  // postings (ids 1..12) means 1 and 2 resolve and only 9999 does not - which
   // is what makes the quarantine assertion below mean something. Ingesting the
   // drafts alone would quarantine every row for the same reason and prove
   // nothing about reference resolution.

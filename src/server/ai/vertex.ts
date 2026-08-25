@@ -5,7 +5,7 @@
  * GEMINI_MODEL, and if that model is unavailable in the sandbox's region the
  * client walks a fallback chain and remembers what worked. A build that dies
  * on a 404 for a model name that shipped after the image was built is a
- * self-inflicted outage, and this is a temporary sandbox — the region's model
+ * self-inflicted outage, and this is a temporary sandbox - the region's model
  * catalogue is not something to assume.
  *
  * **Metered calls.** Every generation returns its token counts and a costed
@@ -31,7 +31,7 @@ export interface GenerateResult<T = string> {
 
 /**
  * USD per million tokens. Override with GEMINI_PRICE_INPUT / GEMINI_PRICE_OUTPUT
- * rather than editing this table — published prices change, and a stale
+ * rather than editing this table - published prices change, and a stale
  * constant that still renders confidently on a dashboard is worse than no
  * number at all.
  */
@@ -160,7 +160,6 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
     } catch (error) {
       lastError = error;
       if (!looksLikeMissingModel(error)) throw error;
-      // Otherwise try the next candidate.
     }
   }
 
@@ -190,7 +189,3 @@ export function activeModel(): string | null {
   return resolvedModel;
 }
 
-export function resetClient(): void {
-  client = null;
-  resolvedModel = null;
-}

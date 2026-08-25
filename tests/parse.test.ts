@@ -9,10 +9,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { detectFormat, parseDrafts, parseJobPostings } from '../src/server/ingest/parse.js';
-import { looksLikeHeader, tokenize } from '../src/server/ingest/tokenize.js';
+import { detectDelimiter, looksLikeHeader, tokenize } from '../src/server/ingest/tokenize.js';
 import { JOB_POSTING_COLUMNS } from '../src/server/ingest/schemas.js';
 
-describe('job postings — the brief’s exact sample', () => {
+describe('job postings - the exact sample from the brief', () => {
   // EXACT SAMPLE from the track brief.
   const SAMPLE = [
     '1, 2026-06-01, 2026-06-30, full-time, Senior Backend Engineer - Python, Bengaluru',
@@ -47,7 +47,7 @@ describe('job postings — the brief’s exact sample', () => {
   });
 });
 
-describe('drafts — the brief’s exact sample', () => {
+describe('drafts - the exact sample from the brief', () => {
   // EXACT SAMPLE from the track brief.
   const SAMPLE = [
     '1, 1, cover_letter, "Dear Hiring Manager - I\'m applying for...", draft',
@@ -110,7 +110,7 @@ describe('robustness', () => {
   });
 
   it('still finds the header when comment lines come first', () => {
-    // The header check must key off "no data row yet", not "first record" —
+    // The header check must key off "no data row yet", not "first record" -
     // leading comments shift the index and would let the header through as a
     // posting whose id is literally "<id>".
     const commented = [
@@ -235,5 +235,63 @@ describe('format detection', () => {
   it('reports malformed JSON as one rejected row rather than throwing', () => {
     const { records } = parseJobPostings('[{"id": 1,]');
     expect(records[0].reason).toBe('malformed_json');
+  });
+});
+
+describe('physical line numbers', () => {
+  const DRAFT_COLUMNS = [
+    { name: '<id>' },
+    { name: '<jobId>' },
+    { name: '<type>' },
+    { name: '<contents>', greedy: true },
+    { name: '<status>' },
+  ];
+
+  it('counts newlines inside a quoted field, so later rows point at the right line', () => {
+    // <contents> is quoted and may span lines. Rows after one of those must
+    // still report where they physically are: the line number is how a user
+    // finds the row the report is describing.
+    const text = ['1, 2, cover_letter, "line one', 'line two', 'line three", sent', '2, 3, cover_letter, plain, draft', ''].join('\n');
+    const { rows } = tokenize(text, { columns: DRAFT_COLUMNS });
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0].line).toBe(1);
+    expect(rows[1].line).toBe(4);
+  });
+
+  it('keeps counting correctly across CRLF inside quotes', () => {
+    const text = ['1, 2, cover_letter, "a', 'b", sent', '2, 3, cover_letter, plain, draft', ''].join('\r\n');
+    const { rows } = tokenize(text, { columns: DRAFT_COLUMNS });
+    expect(rows[1].line).toBe(3);
+  });
+});
+
+describe('delimiter detection', () => {
+  // Every shipped dataset opens with a '#' line describing the schema in prose
+  // full of commas. Sampling that line would read a tab-separated file as CSV.
+  const COMMENT_LED_TSV = [
+    '# columns are <id>, <from>, <to>, <type>, <description>',
+    '1\t2026-06-01\t2026-06-30\tfull-time\tBackend, Pune',
+    '',
+  ].join('\n');
+
+  it('ignores comment prose when sniffing the delimiter', () => {
+    expect(detectDelimiter(COMMENT_LED_TSV)).toBe('\t');
+  });
+
+  it('still detects commas in an ordinary CSV', () => {
+    expect(detectDelimiter('1, 2026-06-01, 2026-06-30, full-time, Backend\n')).toBe(',');
+  });
+
+  it('detects the format the same way, since that is what reaches the tokenizer', () => {
+    // parseJobPostings passes the delimiter in explicitly off detectFormat, so
+    // this is the check that actually decides how the row is split.
+    expect(detectFormat(COMMENT_LED_TSV)).toBe('tsv');
+  });
+
+  it('splits a comment-led TSV on tabs, keeping the comma inside the description', () => {
+    const { records, format } = parseJobPostings(COMMENT_LED_TSV);
+    expect(format).toBe('tsv');
+    expect(records[0].record!.description).toBe('Backend, Pune');
   });
 });

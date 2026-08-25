@@ -1,8 +1,8 @@
 /**
  * Historical outcome analysis: what is converting, and what to do next.
  *
- * Everything here is derived from the corpus by a pure function on the server —
- * no model call, nothing stored — so it is always consistent with what the rest
+ * Everything here is derived from the corpus by a pure function on the server -
+ * no model call, nothing stored - so it is always consistent with what the rest
  * of the app shows and costs nothing to refresh.
  *
  * The design rule is that no claim appears without the numbers behind it. Every
@@ -55,7 +55,7 @@ export function InsightsView() {
         <Stat
           label="Reached interview"
           value={String(funnel.interview)}
-          hint={`${pct(funnel.interview, funnel.total)}% — counted from full history, so one that ended in a rejection still counts`}
+          hint={`${pct(funnel.interview, funnel.total)}% - counted from full history, so one that ended in a rejection still counts`}
         />
         <Stat label="Reached offer" value={String(funnel.offer)} tone={funnel.offer > 0 ? 'good' : undefined} hint={`${funnel.offerRate}%`} />
         <Stat label="Rejected" value={String(funnel.reject)} hint={`${pct(funnel.reject, funnel.total)}%`} />

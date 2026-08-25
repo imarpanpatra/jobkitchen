@@ -10,7 +10,7 @@
  * baked into the bundle. On Cloud Run that difference is the whole ball game:
  * a baked bundle means changing the tenant requires a rebuild and a redeploy,
  * whereas this way it is an environment variable on the service. (A Firebase
- * web API key is a public client identifier, not a secret — access is decided
+ * web API key is a public client identifier, not a secret - access is decided
  * by Identity Platform rules and the server's token verification.)
  *
  * Everything is lazy, so a sandbox with no tenant configured still boots and
@@ -92,7 +92,7 @@ export async function watchUser(callback: (user: User | null) => void): Promise<
  * A fresh ID token for the call about to be made.
  *
  * getIdToken refreshes on its own when the cached token is near expiry, so
- * calling it per request is correct rather than wasteful — and it stops a
+ * calling it per request is correct rather than wasteful - and it stops a
  * long-open tab from silently 401-ing after an hour.
  */
 export async function currentToken(): Promise<string | null> {
