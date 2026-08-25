@@ -9,9 +9,7 @@ Open Cloud Shell from your sandbox project (the `>_` icon, top right of the
 Google Cloud console), then paste this in one go:
 
 ```bash
-git clone https://github.com/<your-username>/jobkitchen.git
-cd jobkitchen
-bash deploy/cloudshell.sh
+git clone https://github.com/imarpanpatra/jobkitchen.git && cd jobkitchen && bash deploy/cloudshell.sh
 ```
 
 It prints the live URL when it finishes. First run takes roughly 10 minutes,

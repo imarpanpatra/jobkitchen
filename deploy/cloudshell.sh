@@ -46,7 +46,8 @@ gcloud services enable \
   aiplatform.googleapis.com \
   cloudscheduler.googleapis.com \
   identitytoolkit.googleapis.com \
-  iamcredentials.googleapis.com
+  iamcredentials.googleapis.com \
+  apikeys.googleapis.com
 
 # ---------------------------------------------------------------------------
 # 2. Firestore
@@ -85,16 +86,36 @@ done
 # not a secret. If none exists yet, create the Identity Platform tenant in the
 # console once (Security > Identity Platform), then re-run.
 step "Looking up a browser API key"
-API_KEY="$(gcloud services api-keys list --format='value(keyString)' --limit=1 2>/dev/null || true)"
+# `api-keys list` never returns the secret. keyString is only populated by a
+# separate get-key-string call, so asking list for it yields an empty string
+# even when the project already has a key — which then creates a fresh key on
+# every run. Look the existing one up properly, and only create as a fallback.
+API_KEY="${API_KEY:-}"
+if [[ -z "${API_KEY}" ]]; then
+  EXISTING_KEY="$(gcloud services api-keys list \
+    --format='value(name)' --limit=1 2>/dev/null || true)"
+  if [[ -n "${EXISTING_KEY}" ]]; then
+    API_KEY="$(gcloud services api-keys get-key-string "${EXISTING_KEY}" \
+      --format='value(keyString)' 2>/dev/null || true)"
+    [[ -n "${API_KEY}" ]] && echo "    reusing the project's existing key"
+  fi
+fi
 if [[ -z "${API_KEY}" ]]; then
   API_KEY="$(gcloud services api-keys create --display-name='JobKitchen web' \
     --format='value(response.keyString)' 2>/dev/null || true)"
+  [[ -n "${API_KEY}" ]] && echo "    created one"
 fi
+# Without a key the browser cannot sign in, and DEV_AUTH_BYPASS refuses to run
+# in production — so the app would deploy and be completely unusable. The
+# warning is repeated in the closing banner because an 8-minute build scrolls
+# this off the screen.
 if [[ -z "${API_KEY}" ]]; then
+  API_KEY_OK="no"
   echo "    !! Could not obtain an API key automatically."
   echo "    Enable Identity Platform in the console, copy the Web API key, then re-run with:"
   echo "        API_KEY=xxxx bash deploy/cloudshell.sh"
 else
+  API_KEY_OK="yes"
   echo "    got one"
 fi
 
@@ -168,3 +189,13 @@ cat <<EOF
     https://console.cloud.google.com/customer-identity/providers?project=${PROJECT_ID}
 ===============================================================
 EOF
+
+if [[ "${API_KEY_OK}" == "no" ]]; then
+  cat <<EOF
+  !! NO BROWSER API KEY — sign-in will not work and the app is unusable.
+     /api/health will report "firebase": null.
+     Enable Identity Platform in the console (link above), copy the Web API
+     key, then re-run:  API_KEY=xxxx bash deploy/cloudshell.sh
+===============================================================
+EOF
+fi
