@@ -143,6 +143,114 @@ export interface UserProfile {
 }
 
 // ---------------------------------------------------------------------------
+// Matching and outcome analysis
+// ---------------------------------------------------------------------------
+
+/**
+ * One posting's required skills compared against the profile.
+ *
+ * `score` is null rather than 0 when there is nothing to score against — an
+ * unanalysed posting is not a 0% match, it is an unknown one, and the two must
+ * not render the same way.
+ */
+export interface SkillMatch {
+  score: number | null;
+  /** Required skills the profile covers, in the posting's own spelling. */
+  matched: string[];
+  /** Required skills the profile does not cover — the skill gaps. */
+  missing: string[];
+  requiredCount: number;
+  /** Why `score` is null, or why it is zero. Null when the score stands alone. */
+  reason: string | null;
+}
+
+/**
+ * A posting as served to the browser: the stored fields plus the computed
+ * match. Kept separate from `JobPosting` because the match is derived from the
+ * profile at request time and is never written to Firestore — storing it would
+ * mean every profile edit silently invalidated every posting document.
+ */
+export interface JobPostingView extends JobPosting {
+  match: SkillMatch;
+}
+
+// ---------------------------------------------------------------------------
+// Asynchronous work
+// ---------------------------------------------------------------------------
+
+export type TaskState = 'queued' | 'running' | 'done' | 'failed';
+
+/**
+ * One unit of deferred work, fanned out over Pub/Sub.
+ *
+ * A model call takes seconds, and twenty of them behind one HTTP request is a
+ * request that times out. Each posting becomes its own message, so the browser
+ * gets an immediate batch id and Pub/Sub handles the retries.
+ */
+export interface Task {
+  id: string;
+  ownerId: string;
+  /** Groups the tasks published by a single user action. */
+  batchId: string;
+  kind: 'analyse_job';
+  targetId: string;
+  state: TaskState;
+  /** Populated only when `state` is 'failed'. */
+  error: string | null;
+  /** Pub/Sub delivers at least once; this counts actual attempts. */
+  attempts: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Rolled-up state of one batch, for the progress poller. */
+export interface BatchProgress {
+  batchId: string;
+  total: number;
+  queued: number;
+  running: number;
+  done: number;
+  failed: number;
+  complete: boolean;
+}
+
+export interface FunnelStats {
+  total: number;
+  applied: number;
+  interview: number;
+  offer: number;
+  reject: number;
+  advancedRate: number;
+  offerRate: number;
+}
+
+export interface SegmentStats {
+  dimension: string;
+  label: string;
+  total: number;
+  advanced: number;
+  rate: number;
+}
+
+export interface Insight {
+  kind: 'pattern' | 'recommendation' | 'caution';
+  headline: string;
+  detail: string;
+  /** The numbers behind the claim, so the user can disagree with it. */
+  evidence: string;
+  confidence: 'low' | 'medium' | 'high';
+}
+
+export interface InsightsReport {
+  sampleSize: number;
+  funnel: FunnelStats;
+  segments: SegmentStats[];
+  topGaps: Array<{ skill: string; count: number }>;
+  insights: Insight[];
+  generatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
 // Ingest reporting
 // ---------------------------------------------------------------------------
 

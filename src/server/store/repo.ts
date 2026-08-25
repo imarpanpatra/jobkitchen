@@ -6,7 +6,16 @@
  * missing `where('ownerId', ...)` from becoming a data leak in a hurry.
  */
 
-import type { Application, Draft, JobPosting, Nudge, UserProfile } from '../../shared/types.js';
+import type {
+  Application,
+  BatchProgress,
+  Draft,
+  JobPosting,
+  Nudge,
+  Task,
+  TaskState,
+  UserProfile,
+} from '../../shared/types.js';
 import { COLLECTIONS } from './collections.js';
 import { getDb } from './firestore.js';
 
@@ -150,4 +159,45 @@ export async function usageSummary(ownerId: string): Promise<UsageSummary> {
   }
 
   return summary;
+}
+
+// ---------------------------------------------------------------------------
+// Deferred work
+// ---------------------------------------------------------------------------
+
+/**
+ * Tasks are keyed by a caller-supplied deterministic id, so a Pub/Sub redelivery
+ * updates the same document rather than creating a second one. At-least-once
+ * delivery is the normal case, not the exceptional one.
+ */
+export async function putTask(task: Task): Promise<void> {
+  await getDb().collection(COLLECTIONS.tasks).doc(task.id).set(task);
+}
+
+export const getTask = (ownerId: string, id: string) => getOwned<Task>(COLLECTIONS.tasks, ownerId, id);
+
+export async function listTasksInBatch(ownerId: string, batchId: string): Promise<Task[]> {
+  const snap = await getDb()
+    .collection(COLLECTIONS.tasks)
+    .where('ownerId', '==', ownerId)
+    .where('batchId', '==', batchId)
+    .get();
+  return snap.docs.map((doc) => doc.data() as Task);
+}
+
+/** Roll a batch up into the counts the progress poller renders. */
+export function summariseBatch(batchId: string, tasks: Task[]): BatchProgress {
+  const count = (state: TaskState) => tasks.filter((t) => t.state === state).length;
+  const queued = count('queued');
+  const running = count('running');
+
+  return {
+    batchId,
+    total: tasks.length,
+    queued,
+    running,
+    done: count('done'),
+    failed: count('failed'),
+    complete: tasks.length > 0 && queued === 0 && running === 0,
+  };
 }

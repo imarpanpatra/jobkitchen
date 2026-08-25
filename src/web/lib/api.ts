@@ -16,6 +16,9 @@ import type {
   Draft,
   DraftType,
   JobPosting,
+  JobPostingView,
+  InsightsReport,
+  BatchProgress,
   Nudge,
   UserProfile,
 } from '../../shared/types';
@@ -94,6 +97,18 @@ export interface SampleListing {
   bytes: number;
 }
 
+/**
+ * The bulk analysis pass answers in one of two shapes.
+ *
+ * `async` is the normal path — the work went to Pub/Sub and the caller polls
+ * the batch. `sync` is the fallback for a deployment with no topic configured,
+ * where the work ran inline and is already finished. Discriminating on `mode`
+ * means the caller cannot read `costUsd` off a response that never had one.
+ */
+export type AnalyseAllResult =
+  | { mode: 'async'; batchId: string; queued: number; remaining: number }
+  | { mode: 'sync'; analysed: number; failed: number; remaining: number; costUsd: number };
+
 export const apiClient = {
   health: () => request<Health>('/health'),
 
@@ -106,9 +121,11 @@ export const apiClient = {
   ingest: (datasets: Array<{ kind: DatasetKind; text: string; filename?: string }>, dryRun: boolean) =>
     request<CombinedIngestReport>('/ingest', { method: 'POST', body: JSON.stringify({ datasets, dryRun }) }),
 
-  jobs: () => request<JobPosting[]>('/jobs'),
+  jobs: () => request<JobPostingView[]>('/jobs'),
   analyseJob: (id: string) => request<{ job: JobPosting; cached: boolean }>(`/jobs/${id}/analyse`, { method: 'POST' }),
-  analyseAll: () => request<{ analysed: number; failed: number; remaining: number; costUsd: number }>('/jobs/analyse-all', { method: 'POST' }),
+  analyseAll: () => request<AnalyseAllResult>('/jobs/analyse-all', { method: 'POST' }),
+  batch: (id: string) => request<BatchProgress & { failures: Array<{ targetId: string; error: string | null }> }>(`/batches/${id}`),
+  insights: () => request<InsightsReport>('/insights'),
 
   applications: () => request<Application[]>('/applications'),
   createApplication: (input: { jobId?: string | null; company?: string; role?: string; appliedAt?: string }) =>

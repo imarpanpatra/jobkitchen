@@ -37,10 +37,13 @@ upload, since both are regenerated in the cloud.
 | Service account `jobkitchen-run` | Runtime identity — Firestore + Vertex AI only |
 | Service account `jobkitchen-sched` | The only principal allowed to call the sweep |
 | Cloud Scheduler `jobkitchen-nudges` | Daily 09:00 IST nudge sweep, OIDC-authenticated |
+| Pub/Sub topic `jobkitchen-tasks` | Bulk analysis fan-out, one message per posting |
+| Pub/Sub subscription `jobkitchen-tasks-push` | Pushes each task back to the service over OIDC |
 | Browser API key | Public client identifier for Identity Platform |
 
 The runtime service account gets `datastore.user`, `aiplatform.user`,
-`firebaseauth.viewer` and `logging.logWriter`. Not editor, not owner.
+`firebaseauth.viewer`, `logging.logWriter` and `pubsub.publisher`. Not editor,
+not owner.
 
 ## Re-running it
 
@@ -68,7 +71,8 @@ it is an update rather than a rebuild.
 | `FIREBASE_AUTH_DOMAIN` | Usually `<project>.firebaseapp.com` |
 | `FIREBASE_PROJECT_ID` | Defaults to `GOOGLE_CLOUD_PROJECT` |
 | `SCHEDULER_AUDIENCE` | The service URL; the OIDC audience must match |
-| `SCHEDULER_SERVICE_ACCOUNT` | Only this account may call the sweep |
+| `SCHEDULER_SERVICE_ACCOUNT` | Only this account may call the sweep, and the Pub/Sub push |
+| `PUBSUB_TOPIC` | Topic for async analysis. Unset means run inline instead |
 
 The web bundle reads the three `FIREBASE_*` values at runtime from
 `/api/health`, deliberately. Baking them in with `VITE_*` vars would make the
@@ -105,6 +109,25 @@ exactly, including `https://` and no trailing slash. Compare:
 ```bash
 gcloud run services describe jobkitchen --region us-central1 --format='value(status.url)'
 gcloud scheduler jobs describe jobkitchen-nudges --location us-central1
+```
+
+**Async analysis never completes.** Postings stay queued because Pub/Sub could
+not mint the OIDC token for its push. Its own service agent needs permission to
+impersonate the caller service account; the script grants this, but a locked-down
+project can refuse it. Check for the binding, and confirm deliveries are not
+piling up:
+
+```bash
+gcloud pubsub subscriptions describe jobkitchen-tasks-push
+gcloud iam service-accounts get-iam-policy 
+  jobkitchen-sched@$(gcloud config get-value project).iam.gserviceaccount.com
+```
+
+Unsetting `PUBSUB_TOPIC` falls back to running the pass inline, which always
+works and is only slower:
+
+```bash
+gcloud run services update jobkitchen --region us-central1 --remove-env-vars PUBSUB_TOPIC
 ```
 
 ## Cost

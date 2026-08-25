@@ -6,8 +6,8 @@
  * is somebody else's money.
  */
 
-import { useMemo, useState } from 'react';
-import type { Application, JobPosting } from '../../shared/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Application, JobPostingView, SkillMatch } from '../../shared/types';
 import { apiClient, ApiError } from '../lib/api';
 import { Badge, Button, Card, CardHeader, Empty, Spinner, cx } from '../components/ui';
 
@@ -16,7 +16,7 @@ export function PostingsView({
   applications,
   onChanged,
 }: {
-  jobs: JobPosting[];
+  jobs: JobPostingView[];
   applications: Application[];
   onChanged: () => void;
 }) {
@@ -25,10 +25,19 @@ export function PostingsView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  /* Set on unmount so an in-flight batch poll stops instead of running on. */
+  const unmounted = useRef(false);
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
+
   const trackedJobIds = useMemo(() => new Set(applications.map((a) => a.jobId).filter(Boolean) as string[]), [applications]);
   const unanalysed = jobs.filter((j) => !j.analysis).length;
 
-  async function analyse(job: JobPosting): Promise<void> {
+  async function analyse(job: JobPostingView): Promise<void> {
     setBusy(job.id);
     setError(null);
     try {
@@ -41,18 +50,80 @@ export function PostingsView({
     }
   }
 
+  /**
+   * Kick off the bulk pass.
+   *
+   * Normally this returns immediately with a batch id — the work is on Pub/Sub —
+   * so the button hands off to a poller rather than holding the request open for
+   * however long twenty Gemini calls take. The synchronous shape is still
+   * handled, because a deployment with no topic configured falls back to it.
+   */
   async function analyseAll(): Promise<void> {
     setBulkBusy(true);
     setError(null);
     setNotice(null);
     try {
       const result = await apiClient.analyseAll();
-      setNotice(
-        `Analysed ${result.analysed} posting(s) for $${result.costUsd.toFixed(5)}` +
-          (result.failed > 0 ? ` · ${result.failed} failed` : '') +
-          (result.remaining > 0 ? ` · ${result.remaining} still queued` : ''),
-      );
-      onChanged();
+
+      if (result.mode === 'sync') {
+        setNotice(
+          `Analysed ${result.analysed} posting(s) for $${result.costUsd.toFixed(5)}` +
+            (result.failed > 0 ? ` · ${result.failed} failed` : '') +
+            (result.remaining > 0 ? ` · ${result.remaining} still queued` : ''),
+        );
+        onChanged();
+        setBulkBusy(false);
+        return;
+      }
+
+      setNotice(`Queued ${result.queued} posting(s) on Pub/Sub — analysing in the background.`);
+      await pollBatch(result.batchId);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : String(err));
+      setBulkBusy(false);
+    }
+  }
+
+  /**
+   * Poll a batch to completion.
+   *
+   * Bounded rather than open-ended: a stuck batch should stop the spinner and
+   * say so, not leave the button disabled forever. Each poll refreshes the list
+   * too, so postings appear as they finish instead of all at the end.
+   */
+  async function pollBatch(batchId: string): Promise<void> {
+    const DEADLINE_MS = 5 * 60_000;
+    const INTERVAL_MS = 2_000;
+    const startedAt = Date.now();
+
+    try {
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, INTERVAL_MS));
+
+        // Switching tabs unmounts this view. Without this the loop would keep
+        // polling and calling onChanged() for the full five minutes, against a
+        // component nobody is looking at.
+        if (unmounted.current) return;
+
+        const progress = await apiClient.batch(batchId);
+        if (unmounted.current) return;
+        onChanged();
+
+        if (progress.complete) {
+          setNotice(
+            `Analysed ${progress.done} of ${progress.total} posting(s)` +
+              (progress.failed > 0 ? ` · ${progress.failed} failed` : ''),
+          );
+          return;
+        }
+
+        setNotice(`Analysing… ${progress.done}/${progress.total} done, ${progress.queued + progress.running} to go.`);
+
+        if (Date.now() - startedAt > DEADLINE_MS) {
+          setNotice(`Still running: ${progress.done}/${progress.total} done. Refresh to check again.`);
+          return;
+        }
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
     } finally {
@@ -60,7 +131,7 @@ export function PostingsView({
     }
   }
 
-  async function track(job: JobPosting): Promise<void> {
+  async function track(job: JobPostingView): Promise<void> {
     setBusy(job.id);
     setError(null);
     try {
@@ -118,6 +189,8 @@ export function PostingsView({
                     <Badge key={skill}>{skill}</Badge>
                   ))}
                 </div>
+
+                <MatchSummary match={job.match} />
               </div>
 
               <div className={cx('flex shrink-0 items-center gap-2')}>
@@ -140,6 +213,57 @@ export function PostingsView({
         })}
       </ul>
     </Card>
+  );
+}
+
+/**
+ * The match score and the skills behind it.
+ *
+ * An unscored posting renders its reason rather than a 0% bar: "not analysed
+ * yet" and "you match none of these" are different facts and must not look the
+ * same. The bar is accompanied by the raw counts for the same reason the ingest
+ * report shows its repairs — a number nobody can check is not worth much.
+ */
+function MatchSummary({ match }: { match: SkillMatch }) {
+  if (match.score === null) {
+    return match.reason ? <p className="mt-2 text-[11px] text-ink-700">{match.reason}</p> : null;
+  }
+
+  const tone = match.score >= 70 ? 'bg-state-offer' : match.score >= 40 ? 'bg-state-interview' : 'bg-state-reject';
+
+  return (
+    <div className="mt-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-ink-700">match</span>
+        <div
+          className="h-1.5 w-24 overflow-hidden rounded-full bg-ink-850"
+          role="progressbar"
+          aria-valuenow={match.score}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Skill match"
+        >
+          <div className={cx('h-full rounded-full', tone)} style={{ width: `${match.score}%` }} />
+        </div>
+        <span className="font-mono text-[11px] text-ink-300">{match.score}%</span>
+        <span className="text-[11px] text-ink-700">
+          {match.matched.length} of {match.requiredCount} skills
+        </span>
+      </div>
+
+      {match.missing.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-ink-700">gaps</span>
+          {match.missing.map((skill) => (
+            <Badge key={skill} tone="warn">
+              {skill}
+            </Badge>
+          ))}
+        </div>
+      )}
+
+      {match.reason && <p className="mt-1.5 text-[11px] text-ink-700">{match.reason}</p>}
+    </div>
   );
 }
 

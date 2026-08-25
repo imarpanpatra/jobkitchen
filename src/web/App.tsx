@@ -8,25 +8,28 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import type { Application, Draft, JobPosting, Nudge } from '../shared/types';
+import type { Application, Draft, JobPostingView, Nudge } from '../shared/types';
 import { apiClient, type Health, type UsageSummary } from './lib/api';
 import { configureAuth, isConfigured, signOut, watchUser } from './lib/auth';
+import { applyTheme, initialTheme, type Theme } from './lib/theme';
 import { Badge, Button, Spinner, cx } from './components/ui';
 import { DashboardView } from './views/DashboardView';
 import { IngestView } from './views/IngestView';
+import { InsightsView } from './views/InsightsView';
 import { NudgesView } from './views/NudgesView';
 import { PipelineView } from './views/PipelineView';
 import { PostingsView } from './views/PostingsView';
 import { ProfileView } from './views/ProfileView';
 import { SignInView } from './views/SignInView';
 
-type Tab = 'dashboard' | 'ingest' | 'postings' | 'pipeline' | 'nudges' | 'profile';
+type Tab = 'dashboard' | 'ingest' | 'postings' | 'pipeline' | 'insights' | 'nudges' | 'profile';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'ingest', label: 'Ingest' },
   { id: 'postings', label: 'Postings' },
   { id: 'pipeline', label: 'Pipeline' },
+  { id: 'insights', label: 'Insights' },
   { id: 'nudges', label: 'Nudges' },
   { id: 'profile', label: 'Profile' },
 ];
@@ -36,8 +39,15 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [tab, setTab] = useState<Tab>('dashboard');
+  const [theme, setTheme] = useState<Theme>(initialTheme);
 
-  const [jobs, setJobs] = useState<JobPosting[]>([]);
+  // The theme is a document attribute, not component state that anything reads,
+  // so applying it is an effect with no render consequences.
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const [jobs, setJobs] = useState<JobPostingView[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [nudges, setNudges] = useState<Nudge[]>([]);
@@ -162,6 +172,15 @@ export function App() {
             {loading && <Spinner />}
             {health?.model && <Badge tone="flame">{health.model}</Badge>}
             {health?.authBypass && <Badge tone="warn">auth bypassed (dev)</Badge>}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              title={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              {theme === 'dark' ? 'Light' : 'Dark'}
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => void load()}>
               Refresh
             </Button>
@@ -183,6 +202,7 @@ export function App() {
         {tab === 'ingest' && <IngestView onImported={() => void load()} />}
         {tab === 'postings' && <PostingsView jobs={jobs} applications={applications} onChanged={() => void load()} />}
         {tab === 'pipeline' && <PipelineView data={{ applications, jobs, drafts }} onChanged={() => void load()} />}
+        {tab === 'insights' && <InsightsView />}
         {tab === 'nudges' && <NudgesView nudges={nudges} onChanged={() => void load()} />}
         {tab === 'profile' && <ProfileView onSaved={() => void load()} />}
       </main>

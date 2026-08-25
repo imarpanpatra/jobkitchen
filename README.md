@@ -100,6 +100,17 @@ an explicit **counter-example** ("do not reproduce its structure"), not as
 undifferentiated context. Every generated draft shows which prior letters shaped
 it and why.
 
+**A match score, and the gaps behind it.** Gemini extracts the skills a posting
+asks for; the profile says what you have. The comparison is done in code, not by
+a second model call — so the number is reproducible, free, and explainable token
+by token. Skill names are normalised and aliased first, because "Node.js",
+"NodeJS" and "Node" are one skill, and someone who listed "AWS" can work with
+"AWS Lambda". Containment is whole-token, so **"Java" never matches
+"JavaScript"** — the substring version of that check would score it 100% and be
+confidently wrong, which is the same failure the parser exists to prevent. An
+unanalysed posting scores `null` and says why, rather than rendering 0%: "not
+scored yet" and "you match none of these" are different facts.
+
 **A real status machine.** Applied → Interview → Offer → Reject, with the legal
 moves enforced server-side. Interview is re-enterable (round two is still
 Interview) and the repeat is recorded. Reject is terminal — an illegal move
@@ -111,10 +122,42 @@ silence, deadlines, unsent drafts and stale offers. Nudge ids derive from
 sees one reminder — a scheduler that produces duplicate nudges trains people to
 ignore all of them.
 
+**Outcome analysis that refuses to over-claim.** Once there is history, the
+Insights tab reports which kinds of role actually convert — by employment type,
+seniority and domain — and recommends where to focus. The discipline is in what
+it *won't* say: nothing is claimed below five tracked applications, a segment is
+never compared until it has three of its own, every insight carries the numbers
+behind it, and confidence is derived from sample size rather than asserted. A
+confident percentage drawn from three applications is a lie with a percent sign
+on it.
+
+**Asynchronous by default.** The bulk analysis pass publishes one Pub/Sub
+message per posting and returns a batch id immediately, rather than holding an
+HTTP request open through twenty sequential model calls. Pub/Sub pushes each one
+back to the same service over OIDC, the browser polls the batch, and postings
+appear as they finish. With no topic configured — local development — it falls
+back to running inline, so the feature degrades rather than failing.
+
+The delivery guarantees are the interesting part. Pub/Sub is **at least once**,
+so the worker is written to expect duplicates: task ids are deterministic within
+a batch, and a delivery for a posting that already carries an analysis is acked
+without spending a second model call. Failures use **bounded retry** — the
+synchronous path capped concurrency at four because Vertex rate-limits, and
+Pub/Sub has no such cap, so a transient 429 is the likely failure and the worker
+returns 503 to get redelivery with backoff. After three attempts, counted on the
+task document so the number survives across deliveries, it stops and records the
+failure rather than replaying a call that costs money every time.
+
 **A cost meter.** Code Kitchen scores an episode round on ROI and cost-to-scale
 ("Mileage kitna deti hai"). So the dashboard reports measured spend per
 generation, from the token counts Vertex actually returned, and extrapolates to
 1,000 generations. Not an estimate, not a diagram.
+
+**Light and dark.** The whole palette is one set of `ink-*` tokens, so light mode
+redefines what those steps *mean* rather than restyling components — a single
+`data-theme` attribute inverts the scale and nothing else in the app knows the
+theme changed. That is why the two themes cannot drift apart one component at a
+time. The choice is remembered; with none recorded, the operating system decides.
 
 ---
 
@@ -131,19 +174,25 @@ generation, from the token counts Vertex actually returned, and extrapolates to
                      │  Express + static    │      │
                      └──────────┬───────────┘      │
                                 │                  │
-        ┌───────────────┬───────┴────────┬─────────┘
-        ▼               ▼                ▼
-   ingest/          ai/ (Vertex)     nudges/
-   parse → resolve  analyse job      5 rules → idempotent
-   → BulkWriter     retrieve         upsert
-        │           exemplars             ▲
-        │           generate              │
-        ▼               │                 │
-   ┌─────────────────────────────┐   Cloud Scheduler
-   │        Firestore            │   daily 09:00 IST
-   │ postings · applications     │   OIDC → /internal
-   │ drafts · nudges · usage     │
-   └─────────────────────────────┘
+     ┌───────────┬──────────┬───┴──────┬───────────┘
+     ▼           ▼          ▼          ▼
+ ingest/     ai/ (Vertex)  domain/   nudges/
+ parse →     analyse job   status ·  5 rules →
+ resolve →   retrieve      match ·   idempotent
+ BulkWriter  exemplars     insights  upsert
+     │       generate      (pure)        ▲
+     │            ▲                      │
+     │            │ push, OIDC           │
+     │            │ /internal/tasks/process
+     │      ┌─────┴──────┐               │
+     │      │  Pub/Sub   │ ◀── publish, one message per posting
+     │      └────────────┘               │
+     ▼                                   │
+ ┌──────────────────────────────────┐  Cloud Scheduler
+ │            Firestore             │  daily 09:00 IST
+ │ postings · applications · tasks  │  OIDC → /internal
+ │ drafts · nudges · usage          │
+ └──────────────────────────────────┘
 ```
 
 **GCP services**, matching the track's reference stack:
@@ -155,6 +204,7 @@ generation, from the token counts Vertex actually returned, and extrapolates to
 | **Identity Platform** | Authentication; `uid` scopes every read and write |
 | **Vertex AI — Gemini** | Job analysis, cover letters, follow-ups |
 | **Cloud Scheduler** | The daily nudge sweep, OIDC-authenticated |
+| **Pub/Sub** | Fans the bulk analysis pass out so model calls never block a request |
 | **Cloud Build / Artifact Registry** | `gcloud run deploy --source`, via buildpacks |
 
 ### Four decisions that differ from the reference stack, deliberately
@@ -186,6 +236,34 @@ otherwise; the build happens in Cloud Build.
 Functions gen2 *is* Cloud Run underneath. Scheduler invokes the existing service
 with an OIDC token, which removes a deploy target without removing a capability.
 
+### What changed between the approach note and the build
+
+The qualifying approach note described a slightly different system. Everything
+it promised is here, with one substitution — recorded openly, because a reader
+holding both documents deserves the reasoning rather than a silent gap.
+
+| From the note | In the build | Why |
+| --- | --- | --- |
+| Cloud SQL for PostgreSQL | **Firestore (Native)** | The only substitution. The track's own service list names Firestore, and the sandbox is temporary and metered: Cloud SQL bills every idle hour of a seven-day window and needs a VPC connector, the likeliest thing to fail in a locked-down Classroom project. The relational constraint (`drafts.jobId → postings.id`) is enforced in the ingest layer, which is where the quarantine reporting had to live anyway. |
+| Match score | **Built** — `domain/match.ts` | Computed in code rather than by a second model call, so it is reproducible and free. |
+| Skill-gap identification | **Built** — per posting, and aggregated across all of them | A gap that recurs across nine postings is worth study time; one that appeared once is noise, so gaps are ranked by frequency. |
+| Historical outcome analysis → patterns → where to focus | **Built** — `domain/insights.ts`, the Insights tab | With explicit sample floors, so it stays quiet rather than inventing a trend. |
+| Pub/Sub for asynchronous processing | **Built** — `queue/pubsub.ts`, push subscription over OIDC | Published over REST rather than adding a second client library and its gRPC stack to send one JSON body. |
+| Firebase Authentication | **Identity Platform** | The same product — Identity Platform is its enterprise tier, and the browser uses the Firebase SDK against it. |
+
+Both `match.ts` and `insights.ts` are pure functions with no I/O, which is why
+their 23 tests need no network, no emulator and no credentials.
+
+### The note's edge cases, and where each one lives
+
+| Claim | Where it is enforced |
+| --- | --- |
+| Authentication and authorization isolate user data | Every function in [`repo.ts`](src/server/store/repo.ts) takes an `ownerId` and every query filters on it. Routes never build a query themselves, so a forgotten `where('ownerId', …)` cannot become a data leak. **No route anywhere accepts an `ownerId` from the client** — it comes from the verified ID token. |
+| Sensitive information is encrypted | Firestore encrypts at rest by default, and every hop is TLS. Nothing is stored that the platform does not already encrypt, and no secret is kept in the image: the Identity Platform config is served at runtime from `/api/health`. |
+| AI requests are minimized | Analysis is cached on the posting and only re-runs with `?force=1`; the match score and the entire Insights tab are computed in code with **zero** model calls; and the real spend is metered from Vertex's returned token counts rather than estimated. |
+| Asynchronous processing prevents slow AI operations from blocking users | The Pub/Sub fan-out above. A bulk pass returns `202` in milliseconds instead of holding a request open through twenty model calls. |
+| Cloud Run enables scaling with demand | `min-instances=0`, `max-instances=4`. It scales to zero between demos, which is also why the idle cost of a second service was not worth paying. |
+
 ---
 
 ## Running it locally
@@ -194,7 +272,7 @@ No GCP project and no credentials needed for the tests.
 
 ```bash
 npm install
-npm test          # 60 tests, no network, no emulator
+npm test          # 117 tests, no network, no emulator
 npm run typecheck # server + web
 ```
 
@@ -271,9 +349,11 @@ anywhere accepts an `ownerId` from the client.**
 | `GET` | `/api/health` | Model in use, region, Identity Platform config |
 | `GET` | `/api/samples` · `/api/samples/:id` | The bundled datasets, so the live app can demo itself |
 | `POST` | `/api/ingest` | The evaluation entry point. `dryRun` supported |
-| `GET` | `/api/jobs` | Ingested postings |
+| `GET` | `/api/jobs` | Ingested postings, each with its computed match score and gaps |
 | `POST` | `/api/jobs/:id/analyse` | Gemini structured extraction, cached |
-| `POST` | `/api/jobs/analyse-all` | Bounded concurrency (4), capped batch |
+| `POST` | `/api/jobs/analyse-all` | Publishes to Pub/Sub and returns 202 with a batch id; falls back to bounded-concurrency inline when no topic is set |
+| `GET` | `/api/batches/:id` | Progress of one async batch, for the poller |
+| `GET` | `/api/insights` | Funnel, segment conversion, recurring gaps, recommendations |
 | `GET/POST` | `/api/applications` | List / start tracking |
 | `PATCH` | `/api/applications/:id` | Status move; 409 with a reason if illegal |
 | `GET` | `/api/drafts` | Imported and generated |
@@ -283,18 +363,21 @@ anywhere accepts an `ownerId` from the client.**
 | `POST` | `/api/nudges/run` | This account's sweep, on demand |
 | `GET` | `/api/usage` | Measured token spend |
 | `POST` | `/internal/nudges/sweep` | Cloud Scheduler only, OIDC verified |
+| `POST` | `/internal/tasks/process` | Pub/Sub push only, same OIDC verification |
 
 ---
 
 ## Tests
 
-76 tests. No network, no emulator, no credentials, no JDK.
+117 tests. No network, no emulator, no credentials, no JDK.
 
 ```
-tests/parse.test.ts        25  the brief's literal rows, plus every malformed shape
+tests/parse.test.ts        26  the brief's literal rows, plus every malformed shape
 tests/rules.test.ts        26  nudge rules, idempotency, status machine, retrieval
 tests/ingest.test.ts       11  the full service against the real files in data/
 tests/persistence.test.ts  14  the write path, against an in-memory Firestore
+tests/match.test.ts        23  skill matching, gap detection, outcome analysis
+tests/queue.test.ts        17  Pub/Sub message encoding and batch state
 ```
 
 The ingest tests run the **whole pipeline** — parse, de-duplicate, resolve
@@ -316,7 +399,8 @@ needs a JDK, which would turn "clone and run the tests" into a Java install.
 src/server/ingest/    tokenize · schemas · parse · ingest-service
 src/server/ai/        vertex (model fallback, cost) · retriever · generate
 src/server/nudges/    rules (pure) · runner (the sweep)
-src/server/domain/    status machine
+src/server/domain/    status machine · skill matching · outcome insights
+src/server/queue/     Pub/Sub publish + push decoding
 src/server/store/     Firestore access, owner-scoped
 src/server/routes/    the HTTP surface
 src/web/              React 19 · Vite · Tailwind 4

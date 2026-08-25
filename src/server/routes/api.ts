@@ -10,11 +10,14 @@
 
 import { Router, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import type { Application, ApplicationStatus, Draft, DraftType, JobPosting, NudgeState, UserProfile } from '../../shared/types.js';
+import type { Application, ApplicationStatus, Draft, DraftType, JobPosting, JobPostingView, NudgeState, Task, UserProfile } from '../../shared/types.js';
 import { ingest, type IngestInput } from '../ingest/ingest-service.js';
 import { analyseJobPosting, generateDraft } from '../ai/generate.js';
 import { AiUnavailableError, activeModel } from '../ai/vertex.js';
 import { applyTransition, IllegalTransitionError, isStatus } from '../domain/status.js';
+import { scoreMatch } from '../domain/match.js';
+import { buildInsights } from '../domain/insights.js';
+import { decodeTaskMessage, publishTasks, queueEnabled } from '../queue/pubsub.js';
 import { sweepOwner } from '../nudges/runner.js';
 import { RULES } from '../nudges/rules.js';
 import { requireUser, uidOf, devBypassEnabled, type AuthedRequest } from '../middleware/auth.js';
@@ -189,9 +192,40 @@ api.get(
   '/jobs',
   requireUser,
   handle(async (req, res) => {
-    const jobs = await repo.listJobs(uidOf(req));
+    const ownerId = uidOf(req);
+    const [jobs, profile] = await Promise.all([
+      repo.listJobs(ownerId),
+      repo.getProfile(ownerId, req.userEmail ?? ''),
+    ]);
     jobs.sort((a, b) => (a.openTo ?? '9999').localeCompare(b.openTo ?? '9999'));
-    res.json(jobs);
+
+    // The match is computed per request rather than stored: it depends on the
+    // profile, so caching it would go stale the moment a skill was added.
+    const view: JobPostingView[] = jobs.map((job) => ({ ...job, match: scoreMatch(job.analysis, profile) }));
+    res.json(view);
+  }),
+);
+
+/**
+ * Historical outcome analysis: what is converting, and what to do next.
+ *
+ * Everything here is derived — no model call, no stored report — so it is
+ * always consistent with the current corpus and costs nothing to refresh.
+ */
+api.get(
+  '/insights',
+  requireUser,
+  handle(async (req, res) => {
+    const ownerId = uidOf(req);
+    const [jobs, applications, drafts, profile] = await Promise.all([
+      repo.listJobs(ownerId),
+      repo.listApplications(ownerId),
+      repo.listDrafts(ownerId),
+      repo.getProfile(ownerId, req.userEmail ?? ''),
+    ]);
+
+    const matches = jobs.filter((job) => job.analysis).map((job) => scoreMatch(job.analysis, profile));
+    res.json(buildInsights({ applications, jobs, drafts, matches }));
   }),
 );
 
@@ -237,6 +271,67 @@ api.post(
     const limit = Math.min(Number(req.query.limit ?? 25) || 25, 50);
     const queue = jobs.slice(0, limit);
 
+    // Preferred path: hand the work to Pub/Sub and return immediately, so a
+    // twenty-posting pass is not twenty model calls inside one HTTP request.
+    // `?sync=1` forces the inline path, which is also the automatic fallback
+    // when no topic is configured — the feature degrades rather than failing.
+    if (queueEnabled() && req.query.sync !== '1' && queue.length > 0) {
+      const batchId = `batch_${randomUUID()}`;
+      const now = new Date().toISOString();
+
+      const tasks: Task[] = queue.map((job) => ({
+        // Deterministic in the batch: a Pub/Sub redelivery updates this
+        // document instead of creating a second one.
+        id: `task_${batchId}_${job.id}`,
+        ownerId,
+        batchId,
+        kind: 'analyse_job',
+        targetId: job.id,
+        state: 'queued',
+        error: null,
+        attempts: 0,
+        createdAt: now,
+        updatedAt: now,
+      }));
+
+      // Records first, then publish. The reverse order allows a message to
+      // arrive before the task it refers to exists.
+      await Promise.all(tasks.map((task) => repo.putTask(task)));
+
+      try {
+        await publishTasks(
+          tasks.map((task) => ({
+            taskId: task.id,
+            ownerId: task.ownerId,
+            batchId: task.batchId,
+            kind: task.kind,
+            targetId: task.targetId,
+          })),
+        );
+      } catch (error) {
+        // The task documents already exist. If the publish failed there is
+        // nothing to deliver them, so they would sit at 'queued' forever and
+        // the batch would never complete. Mark them failed with the reason
+        // rather than leaving a batch that hangs with no explanation.
+        const reason = error instanceof Error ? error.message : 'could not publish to Pub/Sub';
+        const failedAt = new Date().toISOString();
+        await Promise.all(
+          tasks.map((task) => repo.putTask({ ...task, state: 'failed', error: reason, updatedAt: failedAt })),
+        );
+        console.error(JSON.stringify({ severity: 'ERROR', message: 'publish failed', batchId, reason }));
+        res.status(503).json({ error: 'queue_unavailable', message: `${reason}. Retry with ?sync=1 to run inline.` });
+        return;
+      }
+
+      res.status(202).json({
+        mode: 'async',
+        batchId,
+        queued: tasks.length,
+        remaining: Math.max(0, jobs.length - queue.length),
+      });
+      return;
+    }
+
     const CONCURRENCY = 4;
     let analysed = 0;
     let failed = 0;
@@ -262,7 +357,28 @@ api.post(
       }
     }
 
-    res.json({ analysed, failed, remaining: Math.max(0, jobs.length - queue.length), costUsd });
+    res.json({ mode: 'sync', analysed, failed, remaining: Math.max(0, jobs.length - queue.length), costUsd });
+  }),
+);
+
+/** Progress of one async batch, for the browser to poll. */
+api.get(
+  '/batches/:id',
+  requireUser,
+  handle(async (req, res) => {
+    const ownerId = uidOf(req);
+    const batchId = param(req, 'id');
+    const tasks = await repo.listTasksInBatch(ownerId, batchId);
+
+    if (tasks.length === 0) {
+      res.status(404).json({ error: 'not_found', message: 'no such batch' });
+      return;
+    }
+
+    res.json({
+      ...repo.summariseBatch(batchId, tasks),
+      failures: tasks.filter((t) => t.state === 'failed').map((t) => ({ targetId: t.targetId, error: t.error })),
+    });
   }),
 );
 
@@ -560,7 +676,7 @@ api.get(
 );
 
 // ---------------------------------------------------------------------------
-// Internal — Cloud Scheduler only
+// Internal — Cloud Scheduler and Pub/Sub only
 // ---------------------------------------------------------------------------
 
 export const internal = Router();
@@ -573,5 +689,104 @@ internal.post(
     const result = await sweepAll();
     console.log(JSON.stringify({ severity: 'NOTICE', message: 'nudge sweep complete', ...result }));
     res.json(result);
+  }),
+);
+
+/**
+ * The Pub/Sub push endpoint: one queued analysis task per delivery.
+ *
+ * Authenticated by the same OIDC verification as Cloud Scheduler, because
+ * Pub/Sub signs its push with a service-account token in exactly the same way.
+ *
+ * The status codes here are load-bearing. Pub/Sub retries on any non-2xx, so:
+ *
+ * - Unparseable body, unknown task, or a posting that no longer exists → 204.
+ *   These will never succeed, and retrying them forever is a redelivery loop.
+ * - The work failed with attempts remaining → 503, so Pub/Sub redelivers with
+ *   backoff. Vertex rate limits are the likely failure and they clear.
+ * - The work failed and attempts are exhausted → the task is marked failed and
+ *   it returns 204, because retrying a permanent failure forever would spend a
+ *   model call every time. The failure is recorded and shown in the batch.
+ * - Already done, or the posting already carries an analysis → 204 immediately.
+ *   At-least-once delivery means this is a normal occurrence, not an error.
+ */
+/** How many times one task may be attempted before it is called a failure. */
+const MAX_TASK_ATTEMPTS = 3;
+
+internal.post(
+  '/tasks/process',
+  requireScheduler,
+  handle(async (req, res) => {
+    const message = decodeTaskMessage(req.body);
+    if (!message) {
+      console.warn(JSON.stringify({ severity: 'WARNING', message: 'undecodable pubsub push, dropping' }));
+      res.status(204).end();
+      return;
+    }
+
+    const task = await repo.getTask(message.ownerId, message.taskId);
+    if (!task || task.state === 'done') {
+      res.status(204).end();
+      return;
+    }
+
+    const job = await repo.getJob(message.ownerId, message.targetId);
+    if (!job) {
+      await repo.putTask({ ...task, state: 'failed', error: 'posting no longer exists', updatedAt: new Date().toISOString() });
+      res.status(204).end();
+      return;
+    }
+
+    // Pub/Sub delivers at least once, and a duplicate delivery arriving after
+    // the work finished would spend another model call for a result already on
+    // the document. Same guard as `/jobs/:id/analyse`, for the same reason.
+    if (job.analysis) {
+      await repo.putTask({ ...task, state: 'done', error: null, updatedAt: new Date().toISOString() });
+      res.status(204).end();
+      return;
+    }
+
+    await repo.putTask({ ...task, state: 'running', attempts: task.attempts + 1, updatedAt: new Date().toISOString() });
+
+    try {
+      const { analysis, usage } = await analyseJobPosting(job);
+      const now = new Date().toISOString();
+      await repo.putJob({ ...job, analysis, updatedAt: now });
+      await repo.recordUsage({ ownerId: message.ownerId, operation: 'analyse_job', ...usage, at: now });
+      await repo.putTask({ ...task, state: 'done', attempts: task.attempts + 1, error: null, updatedAt: now });
+
+      console.log(
+        JSON.stringify({ severity: 'INFO', message: 'task complete', taskId: task.id, costUsd: usage.costUsd }),
+      );
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'analysis failed';
+      const attempts = task.attempts + 1;
+      const now = new Date().toISOString();
+
+      /*
+       * Bounded retry, using Pub/Sub's own redelivery.
+       *
+       * The synchronous path capped concurrency at four because Vertex
+       * rate-limits; Pub/Sub has no such cap and can deliver the whole batch at
+       * once, so a transient 429 is the most likely failure here. Returning a
+       * non-2xx asks Pub/Sub to redeliver with backoff, which is exactly the
+       * behaviour wanted — but only while attempts remain, because retrying a
+       * permanent failure forever would spend a model call every time. The
+       * count lives on the document, so it survives across deliveries.
+       */
+      if (attempts < MAX_TASK_ATTEMPTS) {
+        await repo.putTask({ ...task, state: 'queued', attempts, error: reason, updatedAt: now });
+        console.warn(
+          JSON.stringify({ severity: 'WARNING', message: 'task failed, will retry', taskId: task.id, attempts, reason }),
+        );
+        res.status(503).json({ error: 'retry', message: reason });
+        return;
+      }
+
+      await repo.putTask({ ...task, state: 'failed', attempts, error: reason, updatedAt: now });
+      console.error(JSON.stringify({ severity: 'ERROR', message: 'task failed, giving up', taskId: task.id, attempts, reason }));
+    }
+
+    res.status(204).end();
   }),
 );

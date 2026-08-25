@@ -8,6 +8,32 @@
       name="description"
       content="Ingest job postings and drafts at scale, generate grounded cover letters and follow-ups with Gemini, and track every application through Applied, Interview, Offer and Reject."
     />
+    <script>
+      /*
+       * Resolve the theme before first paint.
+       *
+       * React sets this attribute on mount, which is several hundred
+       * milliseconds too late: a viewer who chose light would watch the dark
+       * default paint and then flip. Inline and synchronous is the only way to
+       * beat the first paint. Kept in sync with src/web/lib/theme.ts — same
+       * storage key, same fallback to the OS preference.
+       */
+      (function () {
+        try {
+          var saved = localStorage.getItem('jobkitchen.theme');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark';
+          if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+        } catch (e) {
+          /* Private modes can throw on storage access; the dark default stands. */
+        }
+      })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

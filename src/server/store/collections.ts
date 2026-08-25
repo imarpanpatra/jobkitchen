@@ -6,4 +6,5 @@ export const COLLECTIONS = {
   nudges: 'nudges',
   profiles: 'profiles',
   usage: 'usage',
+  tasks: 'tasks',
 } as const;

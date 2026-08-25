@@ -20,6 +20,8 @@ REGION="${REGION:-us-central1}"
 SERVICE="${SERVICE:-jobkitchen}"
 RUNTIME_SA="${RUNTIME_SA:-jobkitchen-run}"
 SCHEDULER_SA="${SCHEDULER_SA:-jobkitchen-sched}"
+TOPIC="${TOPIC:-jobkitchen-tasks}"
+SUBSCRIPTION="${SUBSCRIPTION:-jobkitchen-tasks-push}"
 
 if [[ -z "${PROJECT_ID}" || "${PROJECT_ID}" == "(unset)" ]]; then
   echo "No project configured. Run: gcloud config set project YOUR_PROJECT_ID" >&2
@@ -47,7 +49,8 @@ gcloud services enable \
   cloudscheduler.googleapis.com \
   identitytoolkit.googleapis.com \
   iamcredentials.googleapis.com \
-  apikeys.googleapis.com
+  apikeys.googleapis.com \
+  pubsub.googleapis.com
 
 # ---------------------------------------------------------------------------
 # 2. Firestore
@@ -71,13 +74,34 @@ gcloud iam service-accounts create "${SCHEDULER_SA}" \
 step "Granting roles to the runtime service account"
 # Least privilege: Firestore data access, Vertex AI prediction, and the ability
 # to verify Identity Platform ID tokens. No project-level editor anywhere.
-for ROLE in roles/datastore.user roles/aiplatform.user roles/firebaseauth.viewer roles/logging.logWriter; do
+for ROLE in roles/datastore.user roles/aiplatform.user roles/firebaseauth.viewer roles/logging.logWriter roles/pubsub.publisher; do
   gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
     --member="serviceAccount:${RUNTIME_EMAIL}" \
     --role="${ROLE}" \
     --condition=None >/dev/null
   echo "    ${ROLE}"
 done
+
+# ---------------------------------------------------------------------------
+# 3b. Pub/Sub topic for asynchronous analysis
+# ---------------------------------------------------------------------------
+# The bulk analysis pass publishes one message per posting instead of running
+# every Gemini call inside one HTTP request. The push subscription is created
+# after the deploy, because its endpoint and OIDC audience are the service URL.
+step "Creating the Pub/Sub topic"
+gcloud pubsub topics create "${TOPIC}" 2>/dev/null || echo "    ${TOPIC} already exists"
+
+# Pub/Sub mints the OIDC token for the push itself, which it can only do if its
+# own service agent is allowed to impersonate the caller service account.
+# Without this the subscription is created successfully and then silently fails
+# to deliver, which is a miserable thing to debug.
+step "Letting the Pub/Sub service agent mint OIDC tokens"
+PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
+PUBSUB_AGENT="service-${PROJECT_NUMBER}@gcp-sa-pubsub.iam.gserviceaccount.com"
+gcloud iam service-accounts add-iam-policy-binding "${SCHEDULER_EMAIL}" \
+  --member="serviceAccount:${PUBSUB_AGENT}" \
+  --role=roles/iam.serviceAccountTokenCreator >/dev/null 2>&1 \
+  || echo "    !! could not grant tokenCreator to ${PUBSUB_AGENT} — async analysis will fall back to synchronous"
 
 # ---------------------------------------------------------------------------
 # 4. Identity Platform web API key
@@ -143,7 +167,7 @@ echo "    ${SERVICE_URL}"
 step "Pinning the scheduler audience to the deployed URL"
 gcloud run services update "${SERVICE}" \
   --region="${REGION}" \
-  --update-env-vars="SCHEDULER_AUDIENCE=${SERVICE_URL}" >/dev/null
+  --update-env-vars="SCHEDULER_AUDIENCE=${SERVICE_URL},PUBSUB_TOPIC=${TOPIC}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # 6. Scheduled nudges
@@ -167,6 +191,27 @@ SCHEDULE_ARGS=(
 )
 gcloud scheduler jobs create http jobkitchen-nudges "${SCHEDULE_ARGS[@]}" 2>/dev/null \
   || gcloud scheduler jobs update http jobkitchen-nudges "${SCHEDULE_ARGS[@]}" >/dev/null
+
+# ---------------------------------------------------------------------------
+# 7. Pub/Sub push subscription
+# ---------------------------------------------------------------------------
+# Created last, because both the endpoint and the OIDC audience are the service
+# URL. The audience must match exactly — same rule as the scheduler.
+step "Wiring the Pub/Sub push subscription to the service"
+PUSH_ARGS=(
+  --topic="${TOPIC}"
+  --push-endpoint="${SERVICE_URL}/internal/tasks/process"
+  --push-auth-service-account="${SCHEDULER_EMAIL}"
+  --push-auth-token-audience="${SERVICE_URL}"
+  --ack-deadline=600
+  --message-retention-duration=1d
+)
+gcloud pubsub subscriptions create "${SUBSCRIPTION}" "${PUSH_ARGS[@]}" 2>/dev/null \
+  || gcloud pubsub subscriptions update "${SUBSCRIPTION}" \
+       --push-endpoint="${SERVICE_URL}/internal/tasks/process" \
+       --push-auth-service-account="${SCHEDULER_EMAIL}" \
+       --push-auth-token-audience="${SERVICE_URL}" \
+       --ack-deadline=600 >/dev/null
 
 # ---------------------------------------------------------------------------
 # Done
