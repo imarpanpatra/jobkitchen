@@ -1,0 +1,22 @@
+# What NOT to upload to Cloud Build.
+#
+# When this file exists gcloud uses it INSTEAD of .gitignore, so node_modules
+# and dist have to be named here explicitly — otherwise a 200 MB upload gets
+# sent on every deploy and then thrown away, because buildpacks reinstall
+# dependencies and re-run the build in the cloud regardless.
+.git
+.gitignore
+node_modules/
+dist/
+.env
+.env.*
+*.log
+
+# Tests and docs are not needed to build or run the service. data/ IS kept —
+# the deployed app serves those datasets from /api/samples.
+tests/
+docs/
+deploy/
+
+# Internal working notes — not part of the judged submission.
+CLAUDE.md

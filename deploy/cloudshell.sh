@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+#
+# JobKitchen — one-shot deploy into a Google Cloud Skills Boost sandbox.
+#
+# Run this in Cloud Shell (the >_ icon in the console), from the repo root:
+#
+#     git clone <your repo url> && cd jobkitchen
+#     bash deploy/cloudshell.sh
+#
+# It is idempotent: every step tolerates the resource already existing, so it is
+# safe to re-run after a failure rather than needing a clean project.
+
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------------------
+PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
+REGION="${REGION:-us-central1}"
+SERVICE="${SERVICE:-jobkitchen}"
+RUNTIME_SA="${RUNTIME_SA:-jobkitchen-run}"
+SCHEDULER_SA="${SCHEDULER_SA:-jobkitchen-sched}"
+
+if [[ -z "${PROJECT_ID}" || "${PROJECT_ID}" == "(unset)" ]]; then
+  echo "No project configured. Run: gcloud config set project YOUR_PROJECT_ID" >&2
+  exit 1
+fi
+
+RUNTIME_EMAIL="${RUNTIME_SA}@${PROJECT_ID}.iam.gserviceaccount.com"
+SCHEDULER_EMAIL="${SCHEDULER_SA}@${PROJECT_ID}.iam.gserviceaccount.com"
+
+echo "==> project ${PROJECT_ID} · region ${REGION} · service ${SERVICE}"
+gcloud config set project "${PROJECT_ID}" >/dev/null
+
+step() { echo; echo "==> $*"; }
+
+# ---------------------------------------------------------------------------
+# 1. APIs
+# ---------------------------------------------------------------------------
+step "Enabling APIs (2-3 minutes the first time)"
+gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  firestore.googleapis.com \
+  aiplatform.googleapis.com \
+  cloudscheduler.googleapis.com \
+  identitytoolkit.googleapis.com \
+  iamcredentials.googleapis.com
+
+# ---------------------------------------------------------------------------
+# 2. Firestore
+# ---------------------------------------------------------------------------
+# A Native-mode database in the same region as the service. Creating one that
+# already exists is an error rather than a no-op, so the failure is swallowed
+# deliberately here — this script has to be re-runnable.
+step "Creating the Firestore database (skipped if it exists)"
+gcloud firestore databases create --location="${REGION}" --type=firestore-native 2>/dev/null \
+  || echo "    already exists — continuing"
+
+# ---------------------------------------------------------------------------
+# 3. Service accounts
+# ---------------------------------------------------------------------------
+step "Creating service accounts"
+gcloud iam service-accounts create "${RUNTIME_SA}" \
+  --display-name="JobKitchen Cloud Run runtime" 2>/dev/null || echo "    ${RUNTIME_SA} already exists"
+gcloud iam service-accounts create "${SCHEDULER_SA}" \
+  --display-name="JobKitchen Cloud Scheduler caller" 2>/dev/null || echo "    ${SCHEDULER_SA} already exists"
+
+step "Granting roles to the runtime service account"
+# Least privilege: Firestore data access, Vertex AI prediction, and the ability
+# to verify Identity Platform ID tokens. No project-level editor anywhere.
+for ROLE in roles/datastore.user roles/aiplatform.user roles/firebaseauth.viewer roles/logging.logWriter; do
+  gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+    --member="serviceAccount:${RUNTIME_EMAIL}" \
+    --role="${ROLE}" \
+    --condition=None >/dev/null
+  echo "    ${ROLE}"
+done
+
+# ---------------------------------------------------------------------------
+# 4. Identity Platform web API key
+# ---------------------------------------------------------------------------
+# The browser needs a Firebase Web API key. It is a public client identifier,
+# not a secret. If none exists yet, create the Identity Platform tenant in the
+# console once (Security > Identity Platform), then re-run.
+step "Looking up a browser API key"
+API_KEY="$(gcloud services api-keys list --format='value(keyString)' --limit=1 2>/dev/null || true)"
+if [[ -z "${API_KEY}" ]]; then
+  API_KEY="$(gcloud services api-keys create --display-name='JobKitchen web' \
+    --format='value(response.keyString)' 2>/dev/null || true)"
+fi
+if [[ -z "${API_KEY}" ]]; then
+  echo "    !! Could not obtain an API key automatically."
+  echo "    Enable Identity Platform in the console, copy the Web API key, then re-run with:"
+  echo "        API_KEY=xxxx bash deploy/cloudshell.sh"
+else
+  echo "    got one"
+fi
+
+# ---------------------------------------------------------------------------
+# 5. Deploy
+# ---------------------------------------------------------------------------
+step "Building and deploying to Cloud Run (5-8 minutes the first time)"
+gcloud run deploy "${SERVICE}" \
+  --source . \
+  --region="${REGION}" \
+  --service-account="${RUNTIME_EMAIL}" \
+  --allow-unauthenticated \
+  --cpu=1 \
+  --memory=512Mi \
+  --min-instances=0 \
+  --max-instances=4 \
+  --timeout=300 \
+  --set-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},FIREBASE_PROJECT_ID=${PROJECT_ID},FIREBASE_AUTH_DOMAIN=${PROJECT_ID}.firebaseapp.com,FIREBASE_API_KEY=${API_KEY},SCHEDULER_SERVICE_ACCOUNT=${SCHEDULER_EMAIL}"
+
+SERVICE_URL="$(gcloud run services describe "${SERVICE}" --region="${REGION}" --format='value(status.url)')"
+echo "    ${SERVICE_URL}"
+
+# The OIDC audience must equal the service URL, which is only known after the
+# first deploy — hence the second, cheap update rather than one big command.
+step "Pinning the scheduler audience to the deployed URL"
+gcloud run services update "${SERVICE}" \
+  --region="${REGION}" \
+  --update-env-vars="SCHEDULER_AUDIENCE=${SERVICE_URL}" >/dev/null
+
+# ---------------------------------------------------------------------------
+# 6. Scheduled nudges
+# ---------------------------------------------------------------------------
+step "Granting the scheduler permission to invoke the service"
+gcloud run services add-iam-policy-binding "${SERVICE}" \
+  --region="${REGION}" \
+  --member="serviceAccount:${SCHEDULER_EMAIL}" \
+  --role=roles/run.invoker >/dev/null
+
+step "Creating the daily nudge sweep (09:00 IST)"
+SCHEDULE_ARGS=(
+  --location="${REGION}"
+  --schedule="0 9 * * *"
+  --time-zone="Asia/Kolkata"
+  --uri="${SERVICE_URL}/internal/nudges/sweep"
+  --http-method=POST
+  --oidc-service-account-email="${SCHEDULER_EMAIL}"
+  --oidc-token-audience="${SERVICE_URL}"
+  --attempt-deadline=300s
+)
+gcloud scheduler jobs create http jobkitchen-nudges "${SCHEDULE_ARGS[@]}" 2>/dev/null \
+  || gcloud scheduler jobs update http jobkitchen-nudges "${SCHEDULE_ARGS[@]}" >/dev/null
+
+# ---------------------------------------------------------------------------
+# Done
+# ---------------------------------------------------------------------------
+cat <<EOF
+
+===============================================================
+  JobKitchen is live
+
+  ${SERVICE_URL}
+
+  Health check:
+    curl ${SERVICE_URL}/api/health
+
+  Trigger the nudge sweep by hand:
+    gcloud scheduler jobs run jobkitchen-nudges --location=${REGION}
+
+  One step is left and it is a console click:
+    Identity Platform > Providers > enable Email/Password
+    https://console.cloud.google.com/customer-identity/providers?project=${PROJECT_ID}
+===============================================================
+EOF

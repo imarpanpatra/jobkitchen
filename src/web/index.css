@@ -1,0 +1,69 @@
+@import 'tailwindcss';
+
+/*
+ * One dark palette, defined once as tokens.
+ *
+ * The status colours are the only place hue carries meaning, so they are named
+ * for the state rather than the colour — a later palette change cannot then
+ * silently make "Reject" green.
+ */
+@theme {
+  --color-ink-950: oklch(0.16 0.012 265);
+  --color-ink-900: oklch(0.2 0.014 265);
+  --color-ink-850: oklch(0.24 0.015 265);
+  --color-ink-800: oklch(0.29 0.016 265);
+  --color-ink-700: oklch(0.42 0.018 265);
+  --color-ink-500: oklch(0.62 0.016 265);
+  --color-ink-300: oklch(0.8 0.012 265);
+  --color-ink-100: oklch(0.95 0.006 265);
+
+  --color-flame-400: oklch(0.78 0.16 58);
+  --color-flame-500: oklch(0.71 0.18 48);
+  --color-flame-600: oklch(0.62 0.19 42);
+
+  --color-state-applied: oklch(0.7 0.13 245);
+  --color-state-interview: oklch(0.78 0.15 85);
+  --color-state-offer: oklch(0.74 0.16 152);
+  --color-state-reject: oklch(0.65 0.19 22);
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink-950);
+  color: var(--color-ink-100);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A quiet scrollbar; the default light one tears a hole in a dark layout. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-ink-950);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-ink-800);
+  border-radius: 6px;
+  border: 2px solid var(--color-ink-950);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-ink-700);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

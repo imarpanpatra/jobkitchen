@@ -1,0 +1,19 @@
+# Job postings in the Code Kitchen evaluation schema.
+# <id>, <from>, <to>, <type>, <description>
+#
+# Rows 1 and 2 are copied verbatim from the track brief. Note that row 1 has SIX
+# comma-separated tokens for a FIVE-column schema — the comma before "Bengaluru"
+# is unquoted. Most of the rows below share that shape, because that is what the
+# brief's own example looks like.
+1, 2026-06-01, 2026-06-30, full-time, Senior Backend Engineer - Python, Bengaluru
+2, 2026-06-10, 2026-07-10, contract, Data Platform Engineer - streaming pipelines
+3, 2026-06-12, 2026-07-15, full-time, Staff Software Engineer - Distributed Systems, Hyderabad
+4, 2026-06-18, 2026-07-20, full-time, Full Stack Engineer - React and Node.js, Pune
+5, 2026-06-20, 2026-08-01, contract, Machine Learning Engineer - recommendation systems, Remote
+6, 2026-06-25, 2026-07-25, full-time, Site Reliability Engineer - Kubernetes and Terraform, Bengaluru
+7, 2026-07-01, 2026-08-15, internship, Software Engineering Intern - Backend, Chennai
+8, 2026-07-03, 2026-08-10, full-time, Frontend Engineer - Design Systems, Mumbai
+9, 2026-07-08, 2026-09-05, contract, Cloud Architect - GCP migration, Gurugram
+10, 2026-07-12, 2026-08-30, full-time, Senior Data Engineer - dbt, Airflow and BigQuery, Noida
+11, 2026-07-15, 2026-09-15, full-time, Platform Engineer - developer tooling and CI/CD, Bengaluru
+12, 2026-07-22, 2026-09-30, part-time, Technical Writer - developer documentation, Remote

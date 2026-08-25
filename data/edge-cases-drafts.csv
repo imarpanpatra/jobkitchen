@@ -1,0 +1,24 @@
+# A deliberately hostile drafts dataset.
+#
+# The interesting row is 205: its <jobId> points at a posting that exists in
+# neither this payload nor storage. It is stored and flagged "unresolved_job
+# reference" rather than dropped, because an evaluator who sends a broken
+# reference wants to see it handled, not vanish.
+<id>, <jobId>, <type>, <contents>, <status>
+201, 1, cover_letter, "Dear Hiring Manager - I'm applying for...", draft
+202, 1, follow_up_email, Following up on my application from June 12, and again on the 20th, sent
+203, 1, cover_letter, "A body containing the word sent as its last word, which is not the status", draft
+204, 2, cover_letter, "Multi-line body.
+
+Second paragraph, with a comma.
+
+Third paragraph.", sent
+205, 9999, cover_letter, "This draft references a posting that does not exist anywhere.", draft
+206, , cover_letter, "This draft has no jobId at all and is stored unlinked.", draft
+207, 2, thank_you_note, "Not one of the two permitted draft types.", draft
+208, 2, cover_letter, , draft
+209, 2, cover_letter, "Status column is empty and must default rather than fail.",
+210, 2, follow_up_email, "Status is spelled oddly.", DELIVERED
+211, 2, cover_letter, "First row with this id.", draft
+211, 2, cover_letter, "Duplicate id - the later row is quarantined.", draft
+, 2, cover_letter, "No id at all.", draft

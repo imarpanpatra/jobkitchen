@@ -1,0 +1,28 @@
+# Cover letters and follow-up emails in the Code Kitchen evaluation schema.
+# <id>, <jobId>, <type>, <contents>, <status>
+#
+# Rows 1 and 2 are copied verbatim from the track brief. <contents> is the greedy
+# column but it is NOT the last one, so the parser has to absorb commas inside the
+# letter body without swallowing the trailing <status>. Rows 9 and 14 exercise that
+# with unquoted bodies.
+1, 1, cover_letter, "Dear Hiring Manager - I'm applying for...", draft
+2, 1, follow_up_email, "Following up on my application from June 12...", sent
+3, 2, cover_letter, "Dear Data Platform team, I have spent the last three years building streaming ingestion on Kafka and Flink, most recently cutting end-to-end event latency from 40 seconds to under 3. Your posting mentions exactly-once delivery, which is the part I have actually had to defend in an incident review rather than only read about.", sent
+4, 3, cover_letter, "Dear Hiring Manager, I am writing about the Staff Software Engineer role. I have led two distributed systems rewrites, including a sharded job scheduler that now runs 4M tasks a day. I would want to understand how you handle backpressure before claiming I can improve it.", sent
+5, 3, follow_up_email, "Subject: Following up - Staff Software Engineer
+
+Hi, I applied on 14 June for the Staff Software Engineer role and wanted to add one thing I left out: the scheduler rewrite I mentioned is open source, and the backpressure design doc is in the repo. Happy to walk through it if useful.", sent
+6, 4, cover_letter, "Dear Hiring Manager, Full stack React and Node is the shape of work I have done for four years. The posting mentions a design system, which I built at my last role - 40 components, consumed by six product teams.", draft
+7, 5, cover_letter, "Dear ML team, I have shipped two recommendation systems to production, both retrieval-then-rerank. I have not worked on real-time feature stores, which your posting implies, and I would rather say that up front.", sent
+8, 5, follow_up_email, "Subject: Checking in - ML Engineer role
+
+Hi, following up on my application from 22 June. Since applying I put together a short write-up on the cold-start approach I mentioned. Would it help to send it over?", draft
+9, 6, cover_letter, I have run Kubernetes in production for three years, including a migration off self-managed clusters that removed 60 percent of our on-call pages, and I write my Terraform to be reviewed rather than to be clever., draft
+10, 8, cover_letter, "Dear Hiring Manager, Design systems are the part of frontend I care most about. I maintained one at scale and the hardest part was never the components - it was the deprecation path.", sent
+11, 8, follow_up_email, "Subject: Following up on the Frontend Engineer application
+
+Hi, I applied on 5 July. I noticed your team published a post on token theming last week, which lines up closely with the migration I described. Still keen.", sent
+12, 9, cover_letter, "Dear Hiring Manager, I have led one full GCP migration - 60 services off a colo and onto Cloud Run and GKE - and the honest lesson was that the networking took three times longer than the compute.", draft
+13, 10, cover_letter, "Dear Data team, dbt and Airflow on BigQuery is my daily stack. I have modelled a warehouse from scratch twice and I would want to see your dbt project before promising anything about test coverage.", sent
+14, 10, follow_up_email, Following up on my application from 14 July, and again briefly on the 20th - happy to share the dbt style guide I wrote if it is useful to the team., sent
+15, 11, cover_letter, "Dear Platform team, Developer tooling is what I do. Cut CI from 22 minutes to 6 at my last role, mostly by fixing cache keys nobody had looked at in two years.", draft

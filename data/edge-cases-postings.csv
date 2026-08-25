@@ -1,0 +1,20 @@
+# A deliberately hostile posting dataset.
+#
+# Every row here is a real failure mode of a naive CSV import, and each one has a
+# defined verdict in the ingest report rather than a stack trace. Load this with
+# "Dry run" ticked on the Ingest tab to see all of them at once.
+<id>, <from>, <to>, <type>, <description>
+101, 2026-06-01, 2026-06-30, full-time, Senior Backend Engineer - Python, Bengaluru, India
+102, 2026-06-01, 2026-06-30, Full Time, Backend Engineer - casing on <type> is not a data error
+103, 2026-06-01, 2026-06-30, FULLTIME, Backend Engineer - neither is losing the separator
+104, 2026-06-01, 2026-06-30, Contractor, Data Engineer - nor is a synonym
+105, not-a-date, 2026-07-10, contract, Data Engineer - unparseable <from>, still trackable
+106, 2026-02-30, 2026-07-10, contract, Data Engineer - 30 February is not a real date
+107, 2026-07-10, 2026-06-10, contract, Data Engineer - <to> precedes <from>
+108, 2026-06-01, 2026-06-30, gig-ish, Data Engineer - unrecognised employment type
+109, 2026-06-01, 2026-06-30, full-time,
+110, 2026-06-01, full-time
+, 2026-06-01, 2026-06-30, full-time, A posting with no id cannot be de-duplicated
+112, 2026-06-01, 2026-06-30, full-time, First row with this id
+112, 2026-06-01, 2026-06-30, contract, Second row with the same id - the later one is quarantined
+113, 15/07/2026, 30/09/2026, full-time, Platform Engineer - dd/mm/yyyy dates
