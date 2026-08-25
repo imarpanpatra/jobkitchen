@@ -1,7 +1,6 @@
 # JobKitchen
 
-**AI Job Application Tracker** - AIM Code Kitchen Season 01, Track 03.
-Presented by Google Cloud.
+**AI Job Application Tracker** - AIM Code Kitchen Season 01.
 
 Log applications, generate cover letters and follow-ups that are grounded in the
 letters that actually worked, and get nudged before a deadline passes. Built to
@@ -9,7 +8,9 @@ ingest the evaluation datasets end to end, on Google Cloud only.
 
 > Created at Code Kitchen Season 01.
 
-**Live:** <https://jobkitchen-415764357778.us-central1.run.app>
+**Live Site:** <https://jobkitchen-415764357778.us-central1.run.app>
+
+**Demo Video:** <https://drive.google.com/file/d/1GBGdZgZnHqWD9LossY1Dg6HpJRm6Pw46/view>
 
 Deployed to Cloud Run in the Code Kitchen sandbox project. That sandbox is
 temporary and is deleted when its timer expires, taking the URL with it - so if
@@ -67,6 +68,13 @@ that never crashes - it is a parser whose every decision is inspectable.
 ---
 
 ## What it does
+
+![The JobKitchen dashboard: the application funnel, and the measured Gemini spend](src/assets/home.png)
+
+Nothing on that screen is an estimate. The funnel is counted from the full
+transition history, and every figure in **Mileage** comes from the token counts
+Vertex actually returned - 14 generations, $0.00361 spent, $0.26 projected per
+thousand, broken down by operation.
 
 **Ingest at scale.** Postings and drafts, together or separately, as CSV, TSV,
 JSON or JSONL - the format is sniffed. Every row comes back with a verdict:
@@ -339,34 +347,6 @@ curl -X POST "$URL/api/ingest" \
 
 ---
 
-## API
-
-All routes are owner-scoped by the `uid` on the verified ID token. **No route
-anywhere accepts an `ownerId` from the client.**
-
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/api/health` | Model in use, region, Identity Platform config |
-| `GET` | `/api/samples` · `/api/samples/:id` | The bundled datasets, so the live app can demo itself |
-| `POST` | `/api/ingest` | The evaluation entry point. `dryRun` supported |
-| `GET` | `/api/jobs` | Ingested postings, each with its computed match score and gaps |
-| `POST` | `/api/jobs/:id/analyse` | Gemini structured extraction, cached |
-| `POST` | `/api/jobs/analyse-all` | Publishes to Pub/Sub and returns 202 with a batch id; falls back to bounded-concurrency inline when no topic is set |
-| `GET` | `/api/batches/:id` | Progress of one async batch, for the poller |
-| `GET` | `/api/insights` | Funnel, segment conversion, recurring gaps, recommendations |
-| `GET/POST` | `/api/applications` | List / start tracking |
-| `PATCH` | `/api/applications/:id` | Status move; 409 with a reason if illegal |
-| `GET` | `/api/drafts` | Imported and generated |
-| `POST` | `/api/drafts/generate` | Returns the exemplars that informed it |
-| `PATCH` | `/api/drafts/:id` | Mark sent - this is what resets the nudge clock |
-| `GET` | `/api/nudges` · `/api/nudges/rules` | Inbox, and the live rule list |
-| `POST` | `/api/nudges/run` | This account's sweep, on demand |
-| `GET` | `/api/usage` | Measured token spend |
-| `POST` | `/internal/nudges/sweep` | Cloud Scheduler only, OIDC verified |
-| `POST` | `/internal/tasks/process` | Pub/Sub push only, same OIDC verification |
-
----
-
 ## Tests
 
 126 tests. No network, no emulator, no credentials, no JDK.
@@ -390,26 +370,6 @@ file asserts: that importing the dataset twice writes **nothing** the second
 time, that two owners with identical source ids do not collide, and that the
 nudge sweep run twice on the same day raises nothing new. The Firestore emulator
 needs a JDK, which would turn "clone and run the tests" into a Java install.
-
----
-
-## Layout
-
-```
-src/server/ingest/    tokenize · schemas · parse · ingest-service
-src/server/ai/        vertex (model fallback, cost) · retriever · generate
-src/server/nudges/    rules (pure) · runner (the sweep)
-src/server/domain/    status machine · skill matching · outcome insights
-src/server/queue/     Pub/Sub publish + push decoding
-src/server/store/     Firestore access, owner-scoped
-src/server/routes/    the HTTP surface
-src/web/              React 19 · Vite · Tailwind 4
-data/                 the evaluation datasets and the hostile set
-deploy/               Cloud Shell deploy, idempotent
-```
-
-Anything with a decision in it is pure and lives outside the route handlers, so
-it is testable without a socket. Handlers parse, call, and shape.
 
 ---
 
